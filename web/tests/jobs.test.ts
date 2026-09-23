@@ -249,7 +249,7 @@ describe('jobs postings page', () => {
     await click('posting-row-5')
 
     expect($('job-detail-dialog')).not.toBeNull()
-    expect($('job-title')?.textContent).toContain('Clickable Role')
+    expect($('dialog-title')?.textContent).toContain('Clickable Role')
   })
 
   it('flows from starting an application into JobApplyDialog, with only one dialog open', async () => {
