@@ -1,5 +1,5 @@
 ---
-status: paused
+status: active
 priority: P1
 created: 2026-12-22
 ship: manual

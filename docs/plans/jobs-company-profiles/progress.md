@@ -4,3 +4,5 @@ Ruling: class=architectural tasks=14; new tables, new package, schema and schedu
 Ruling: spec-defect; F-01..F-06 and A-01..A-07 folded into task notes and verify lists (failure is not no-match, entity change drops old facts, YC by website only, ended listings ignored, T-011/T-012 own the files their type changes break)
 ## 2026-12-22T19:25:36Z plan-review REJECT round 2
 Ruling: spec-defect; G-01 (T-009 depends on T-008) and G-02 (ghost-job flags recorded as out of scope) fixed, advisories G-03..G-08 folded in; third review requested beyond the two-round limit under the owner's autonomous instruction
+## 2026-12-22T19:31:27Z plan-review LGTM round 3
+Ruling: plan-review LGTM; 6 held-out checks; advisories H-01..H-05 folded into T-007, T-009, T-010, T-013
