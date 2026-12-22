@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "jobs-search-core",
-  "updated": "2026-12-22T18:10:01Z",
+  "updated": "2026-12-22T18:10:59Z",
   "tasks": [
     {
       "id": "T-001",
@@ -1322,7 +1322,7 @@
         }
       ],
       "passes": false,
-      "status": "open",
+      "status": "in_progress",
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": null,
@@ -1364,7 +1364,7 @@
         }
       ],
       "passes": false,
-      "status": "open",
+      "status": "in_progress",
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": null,
@@ -1517,7 +1517,7 @@
         }
       ],
       "passes": false,
-      "status": "open",
+      "status": "in_progress",
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": null,
@@ -1923,11 +1923,46 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T18:10:59Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -qE 'match_postings' pipeline/jobs/inventory.py",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:10:55Z"
+          },
+          {
+            "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/inventory.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:10:55Z"
+          },
+          {
+            "cmd": "for t in test_poll_all_records_match_for_enabled_search test_poll_board_records_no_match_for_disabled_search test_closed_posting_gets_no_new_match; do venv/bin/python -m pytest tests/test_jobs_inventory.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 2809,
+            "tail": ".                                                                        [100%]\n1 passed, 29 deselected in 0.72s\n.                                                                        [100%]\n1 passed, 29 deselected in 0.67s\n.                                                                        [100%]\n1 passed, 29 deselected in 0.57s",
+            "recorded_at": "2026-12-22T18:10:58Z"
+          },
+          {
+            "cmd": "venv/bin/python -m pytest tests/test_jobs_inventory.py -q",
+            "exit": 0,
+            "duration_ms": 1511,
+            "tail": "..............................                                           [100%]\n30 passed in 1.15s",
+            "recorded_at": "2026-12-22T18:10:59Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Plan review F3. After upserting a board's postings, poll_board calls search_store.match_postings for that board's open posting ids, so the daily poll, the catalog sweep and a manual rescan share one path. Tests (named in verify): test_poll_all_records_match_for_enabled_search, test_poll_board_records_no_match_for_disabled_search, test_closed_posting_gets_no_new_match."
     },
