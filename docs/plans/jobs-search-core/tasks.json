@@ -1,0 +1,1453 @@
+{
+  "$schema": "blitz-tasks/1.0",
+  "plan": "jobs-search-core",
+  "updated": "2026-12-22T17:59:16Z",
+  "tasks": [
+    {
+      "id": "T-001",
+      "title": "db: JobPosting search columns (description_text, posted_at, department, workplace_type, employment_type, seniority, salary_*, geo, skills) and JobCompany resolve_attempts",
+      "role": "backend",
+      "files": [
+        "pipeline/db.py",
+        "tests/test_jobs_v2_tables.py"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "grep -qE 'description_text: Optional\\[str\\]' pipeline/db.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'salary_min: Optional\\[int\\]' pipeline/db.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'resolve_attempts: int = 0' pipeline/db.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "for t in test_v1_database_gains_search_columns test_new_posting_columns_default_to_none; do venv/bin/python -m pytest tests/test_jobs_v2_tables.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "venv/bin/python -m pytest tests/test_jobs_v2_tables.py tests/test_job_tables.py -q",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research: Implementation Sketch step 1. Every new column nullable or scalar default (db.py:397 ADD COLUMN only) and none uses index=True (the migration helper adds columns, not indexes). Tests (named in verify): test_v1_database_gains_search_columns builds a v1-shaped jobposting table on disk, runs init_db, asserts the columns exist and old rows read back; test_new_posting_columns_default_to_none. Exact new JobPosting columns: description_text, posted_at, department, workplace_type, employment_type, seniority, salary_min, salary_max, salary_currency, salary_period, country, region, city, lat, lon, locations_json, skills (JSON text). JobCompany: resolve_attempts, resolve_attempted_at.",
+      "reuse": {
+        "decision": "extend",
+        "searched": "rg -n \"class JobPosting|class JobCompany|_add_missing_columns\" pipeline/db.py",
+        "candidates": [
+          {
+            "path": "pipeline/db.py",
+            "verdict": "JobPosting and JobCompany live here; _add_missing_columns adds nullable or scalar-default columns on existing installs, so all new columns must be Optional or defaulted"
+          },
+          {
+            "path": "tests/test_job_tables.py",
+            "verdict": "v1 table tests; new file keeps v2 column and migration tests separate"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-002",
+      "title": "db: JobSavedSearch, JobSearchMatch, JobBoardCatalog tables",
+      "role": "backend",
+      "files": [
+        "pipeline/db.py",
+        "tests/test_jobs_v2_tables.py"
+      ],
+      "depends_on": [
+        "T-001"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE '^class JobSavedSearch\\(SQLModel, table=True\\)' pipeline/db.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE '^class JobSearchMatch\\(SQLModel, table=True\\)' pipeline/db.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE '^class JobBoardCatalog\\(SQLModel, table=True\\)' pipeline/db.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "for t in test_search_match_is_unique_per_search_and_posting test_catalog_row_is_unique_per_kind_and_slug; do venv/bin/python -m pytest tests/test_jobs_v2_tables.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "venv/bin/python -m pytest tests/test_jobs_v2_tables.py -q",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "JobSavedSearch(name, filters JSON text, enabled, notify, created_at, updated_at, last_run_at); JobSearchMatch(search_id FK, posting_id FK, first_matched_at, seen_at) UNIQUE(search_id, posting_id); JobBoardCatalog(ats_kind, slug, name, dataset, added_at, last_swept_at, open_jobs, fail_count, dead, promoted_board_id) UNIQUE(ats_kind, slug). JobBoardCatalog also has last_seen_at, stamped on every import upsert; its max is the last import time (plan review A-5).",
+      "reuse": {
+        "decision": "extend",
+        "searched": "rg -n \"table=True|UniqueConstraint\" pipeline/db.py",
+        "candidates": [
+          {
+            "path": "pipeline/db.py",
+            "verdict": "all tables live here; no saved-search, match or catalog table exists; Package shows the partial-unique-index precedent"
+          },
+          {
+            "path": "tests/test_jobs_v2_tables.py",
+            "verdict": "created by T-001; extended here with the three new tables"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-003",
+      "title": "jobs settings: sweep and catalog keys, range-checked integer env, .env.example, un-ignore pipeline/jobs/data",
+      "role": "backend",
+      "files": [
+        "pipeline/jobs/__init__.py",
+        ".env.example",
+        ".gitignore",
+        "tests/test_jobs_base.py"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "grep -qE '^JOBS_SWEEP_BOARDS_PER_RUN=' .env.example",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE '^JOBS_CATALOG_KINDS=' .env.example",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qxF '!pipeline/jobs/data/' .gitignore",
+          "timeout": 10
+        },
+        {
+          "cmd": "for t in test_sweep_settings_defaults test_sweep_settings_read_env test_missed_polls_below_one_falls_back_to_default test_catalog_kinds_parsed_as_list; do venv/bin/python -m pytest tests/test_jobs_base.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "venv/bin/python -m pytest tests/test_jobs_base.py -q",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Keys: JOBS_SWEEP_BOARDS_PER_RUN (default 1500, min 0), JOBS_SWEEP_DELAY_SECONDS (default 0.5), JOBS_CATALOG_KINDS (default greenhouse,lever,ashby), JOBS_RESOLVE_RETRY_DAYS (default 7, min 1). _int_env gains a minimum; a value below it falls back to the default (repo review :219). docs/solutions/package-tracking.md: .gitignore rule data/ hides vendored data dirs, add !pipeline/jobs/data/. Tests (named in verify) in tests/test_jobs_base.py: test_sweep_settings_defaults, test_sweep_settings_read_env, test_missed_polls_below_one_falls_back_to_default, test_catalog_kinds_parsed_as_list. New JobsSettings dataclass fields carry defaults, because tests build JobsSettings(**base) with only the current five fields (tests/test_jobs_inventory.py:39, tests/test_jobs_scoring.py:69)."
+    },
+    {
+      "id": "T-004",
+      "title": "inventory hardening: duplicate-board guard, resolve attempt backoff, skip muted companies, extract poll_board",
+      "role": "backend",
+      "files": [
+        "pipeline/jobs/inventory.py",
+        "tests/test_jobs_inventory.py"
+      ],
+      "depends_on": [
+        "T-001",
+        "T-003"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE '^def poll_board\\(' pipeline/jobs/inventory.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/inventory.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "for t in test_resolve_duplicate_board_does_not_abort_run test_resolve_skips_company_attempted_recently test_resolve_retries_company_after_retry_window test_poll_all_skips_muted_company_boards test_poll_board_upserts_one_board; do venv/bin/python -m pytest tests/test_jobs_inventory.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "for t in test_cap_skipped_company_is_not_stamped; do venv/bin/python -m pytest tests/test_jobs_inventory.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "venv/bin/python -m pytest tests/test_jobs_inventory.py -q",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research: Findings, defects to fix first. (1) resolve_pending: a result whose (ats_kind, board_id) already exists must not raise or abort the run; count it skipped; later companies still resolve. (2) each attempt bumps JobCompany.resolve_attempts and resolve_attempted_at; a company attempted within JOBS_RESOLVE_RETRY_DAYS is not retried. (3) poll_all skips boards of muted companies. (4) poll_board(session, board, get_adapter_fn) holds the per-board body and poll_all calls it. Tests (named in verify) in tests/test_jobs_inventory.py: test_resolve_duplicate_board_does_not_abort_run, test_resolve_skips_company_attempted_recently, test_resolve_retries_company_after_retry_window, test_poll_all_skips_muted_company_boards, test_poll_board_upserts_one_board. A company skipped only because the per-run LLM cap was reached is NOT stamped (it must be researched on a later run): test_cap_skipped_company_is_not_stamped."
+    },
+    {
+      "id": "T-005",
+      "title": "pipeline/jobs/normalize.py: HTML to text, seniority from title, salary text to min/max/currency/period",
+      "role": "backend",
+      "files": [
+        "pipeline/jobs/normalize.py",
+        "tests/test_jobs_normalize.py"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "grep -qE '^def html_to_text\\(' pipeline/jobs/normalize.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE '^def parse_seniority\\(' pipeline/jobs/normalize.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE '^def parse_salary\\(' pipeline/jobs/normalize.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/normalize.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "for t in test_html_to_text_unescapes_entity_escaped_markup test_html_to_text_keeps_list_breaks test_parse_seniority_levels test_parse_salary_range_with_k_suffix test_parse_salary_hourly_is_annualized test_parse_salary_returns_none_when_unsure; do venv/bin/python -m pytest tests/test_jobs_normalize.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Pure functions, stdlib only (html.parser, html.unescape). html_to_text unescapes entities first, then parses, repeating once when the result still contains tags (Greenhouse content is entity-escaped HTML); keeps paragraph and list breaks, drops script/style. parse_seniority returns one of intern, junior, mid, senior, staff, principal, manager, director, vp, executive or None. parse_salary handles ranges, k suffix, USD/EUR/GBP/CAD symbols and codes, hourly/monthly/yearly, returns annualized integers plus the original period, and None fields rather than a guess. Tests (named in verify): test_html_to_text_unescapes_entity_escaped_markup (input &lt;p&gt;Hi&lt;/p&gt; gives Hi), test_html_to_text_keeps_list_breaks, test_parse_seniority_levels, test_parse_salary_range_with_k_suffix, test_parse_salary_hourly_is_annualized, test_parse_salary_returns_none_when_unsure.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n \"html|strip_tags|salary|seniority|unescape\" pipeline/ api/",
+        "candidates": [
+          {
+            "path": "pipeline/jobs/__init__.py",
+            "verdict": "_normalize_description collapses whitespace for content_hash only; it does not turn HTML into text and must keep its hashing behaviour"
+          },
+          {
+            "path": "pipeline/jobs/packet.py",
+            "verdict": "renders cover-letter PDFs; no parsing helpers"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-006",
+      "title": "pipeline/jobs/geo.py: bundled GeoNames cities, parse_location, suggest_places, haversine_km",
+      "role": "backend",
+      "files": [
+        "pipeline/jobs/geo.py",
+        "pipeline/jobs/data/cities15000.tsv.gz",
+        "tests/test_jobs_geo.py"
+      ],
+      "depends_on": [
+        "T-003"
+      ],
+      "verify": [
+        {
+          "cmd": "test -s pipeline/jobs/data/cities15000.tsv.gz",
+          "timeout": 10
+        },
+        {
+          "cmd": "! git check-ignore -q pipeline/jobs/data/cities15000.tsv.gz",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE '^def parse_location\\(' pipeline/jobs/geo.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE '^def suggest_places\\(' pipeline/jobs/geo.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE '^def haversine_km\\(' pipeline/jobs/geo.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/geo.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "for t in test_parse_city_state test_parse_city_country test_parse_multi_location test_parse_remote_with_country test_ambiguous_city_prefers_largest test_unknown_place_has_no_coordinates test_suggest_places_prefix test_haversine_known_distance; do venv/bin/python -m pytest tests/test_jobs_geo.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research: Search taxonomies. Data: download https://download.geonames.org/export/dump/cities15000.zip once, keep columns geonameid, name, asciiname, country code, admin1 code, latitude, longitude, population, gzip to pipeline/jobs/data/cities15000.tsv.gz (CC BY 4.0, attribution goes in README in T-027). parse_location(text) returns a list of places (city, region, country, lat, lon, geoname_id) plus remote/hybrid flags; handles City, ST; City, Country; multi-location strings split on ; | /; Remote - US. Ambiguous names resolve to the highest population. Lazy-loaded once. No network at runtime. Tests (named in verify): test_parse_city_state, test_parse_city_country, test_parse_multi_location, test_parse_remote_with_country, test_ambiguous_city_prefers_largest, test_unknown_place_has_no_coordinates, test_suggest_places_prefix, test_haversine_known_distance.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n \"normalize_city|geoname|haversine|latitude|lat\\b\" pipeline/ api/",
+        "candidates": [
+          {
+            "path": "pipeline/jobs/__init__.py",
+            "verdict": "normalize_city lowercases a city string for dedupe keys; no country, coordinates or radius; left unchanged"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-007",
+      "title": "pipeline/jobs/skills.py: curated skill list with aliases and extract_skills over job text",
+      "role": "backend",
+      "files": [
+        "pipeline/jobs/skills.py",
+        "pipeline/jobs/data/skills.json",
+        "tests/test_jobs_skills.py"
+      ],
+      "depends_on": [
+        "T-003"
+      ],
+      "verify": [
+        {
+          "cmd": "venv/bin/python -c \"import json;d=json.load(open('pipeline/jobs/data/skills.json'));assert len(d)>=150 and all('name' in x and 'aliases' in x for x in d)\"",
+          "timeout": 30
+        },
+        {
+          "cmd": "grep -qE '^def extract_skills\\(' pipeline/jobs/skills.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/skills.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "for t in test_extracts_canonical_names_from_aliases test_cpp_csharp_dotnet_nodejs test_short_names_need_context test_extra_skill_is_matched_as_phrase test_no_partial_word_matches; do venv/bin/python -m pytest tests/test_jobs_skills.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "skills.json: at least 150 entries {name, aliases[], category} covering languages, frameworks, cloud, data, security, IT operations, leadership and business skills. extract_skills(text, extra=[]) matches on word boundaries, case-insensitive, handles C++, C#, .NET, Node.js, and short names (Go, R) only in list-like or capitalized context; returns canonical names, sorted, deduped. extra lets a saved search name a skill outside the list. Tests (named in verify): test_extracts_canonical_names_from_aliases, test_cpp_csharp_dotnet_nodejs, test_short_names_need_context, test_extra_skill_is_matched_as_phrase, test_no_partial_word_matches.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n \"skill|technolog|keyword\" pipeline/jobs/ api/routers/",
+        "candidates": [
+          {
+            "path": "pipeline/jobs/scoring.py",
+            "verdict": "prefilter compares target roles to titles; no skill vocabulary"
+          },
+          {
+            "path": "pipeline/jobs/assist/mapping.py",
+            "verdict": "maps form fields to profile answers; unrelated"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-008",
+      "title": "ats: RawPosting gains department, workplace_type, employment_type; Greenhouse and Lever adapters fill them",
+      "role": "backend",
+      "files": [
+        "pipeline/jobs/ats/__init__.py",
+        "pipeline/jobs/ats/greenhouse.py",
+        "pipeline/jobs/ats/lever.py",
+        "tests/test_ats_greenhouse_lever.py"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "grep -qE 'workplace_type: Optional\\[str\\] = None' pipeline/jobs/ats/__init__.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'first_published' pipeline/jobs/ats/greenhouse.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "for t in test_greenhouse_posted_at_prefers_first_published test_greenhouse_department_from_departments test_lever_description_includes_lists_and_additional test_lever_workplace_and_commitment; do venv/bin/python -m pytest tests/test_ats_greenhouse_lever.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "venv/bin/python -m pytest tests/test_ats_greenhouse_lever.py tests/test_jobs_ats_base.py -q",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "New RawPosting fields are Optional with None defaults so the other adapters keep working. Live shapes checked 2026-12-22 by plan review. Greenhouse: department from departments[].name; posted_at from first_published, falling back to updated_at; content is entity-escaped HTML passed through unchanged (html_to_text unescapes). Lever: description joins descriptionPlain, each lists[] entry (text heading plus content) and additionalPlain; department from categories.team; employment_type from categories.commitment; workplace_type from workplaceType. Replace the invented fixtures in tests/test_ats_greenhouse_lever.py with these real field shapes. Tests (named in verify): test_greenhouse_posted_at_prefers_first_published, test_greenhouse_department_from_departments, test_lever_description_includes_lists_and_additional, test_lever_workplace_and_commitment."
+    },
+    {
+      "id": "T-009",
+      "title": "ats: Ashby adapter fills department, workplace type, employment type and compensation summary",
+      "role": "backend",
+      "files": [
+        "pipeline/jobs/ats/ashby.py",
+        "tests/test_ats_ashby_workable.py"
+      ],
+      "depends_on": [
+        "T-008"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE 'descriptionPlain' pipeline/jobs/ats/ashby.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'workplace_type=' pipeline/jobs/ats/ashby.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "for t in test_ashby_description_from_description_plain test_ashby_description_falls_back_to_html test_ashby_workplace_employment_department test_ashby_comp_text_from_compensation_summary; do venv/bin/python -m pytest tests/test_ats_ashby_workable.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "venv/bin/python -m pytest tests/test_ats_ashby_workable.py -q",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research: Company data table. Live shape checked 2026-12-22 by plan review: the Ashby posting API has no description key. description from descriptionPlain, else descriptionHtml; remote from isRemote; workplace_type from workplaceType; employment_type from employmentType; department from department (team as fallback); posted_at from publishedAt; comp_text from compensation.compensationTierSummary or scrapeableCompensationSalarySummary. Replace the invented fixture in tests/test_ats_ashby_workable.py with the real shape. Tests (named in verify): test_ashby_description_from_description_plain, test_ashby_description_falls_back_to_html, test_ashby_workplace_employment_department, test_ashby_comp_text_from_compensation_summary."
+    },
+    {
+      "id": "T-010",
+      "title": "inventory: persist description text, posted_at and normalized fields on every posting upsert",
+      "role": "backend",
+      "files": [
+        "pipeline/jobs/inventory.py",
+        "tests/test_jobs_inventory.py"
+      ],
+      "depends_on": [
+        "T-004",
+        "T-005",
+        "T-006",
+        "T-007",
+        "T-008"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE 'html_to_text' pipeline/jobs/inventory.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'parse_location' pipeline/jobs/inventory.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'extract_skills' pipeline/jobs/inventory.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/inventory.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "for t in test_upsert_stores_description_text_and_posted_at test_upsert_stores_parsed_salary_seniority_place_skills test_existing_row_without_description_is_backfilled test_unchanged_posting_is_not_renormalized test_bad_posted_at_is_stored_as_none; do venv/bin/python -m pytest tests/test_jobs_inventory.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "venv/bin/python -m pytest tests/test_jobs_inventory.py -q",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "_upsert_postings stores html_to_text(description), posted_at (parsed to datetime, tolerant of bad input), department, workplace_type, employment_type, seniority, salary fields, primary location geo (country, region, city, lat, lon) plus locations_json, skills JSON. Normalization recomputed only when content_hash changes or description_text is empty, so existing rows backfill on the next poll. content_hash input unchanged. Tests (named in verify) in tests/test_jobs_inventory.py: test_upsert_stores_description_text_and_posted_at, test_upsert_stores_parsed_salary_seniority_place_skills, test_existing_row_without_description_is_backfilled, test_unchanged_posting_is_not_renormalized, test_bad_posted_at_is_stored_as_none."
+    },
+    {
+      "id": "T-011",
+      "title": "pipeline/jobs/search.py: JobSearchFilters model and posting_matches for title, keyword, skill, location radius, workplace, seniority, salary, age, employment type, company and ATS filters",
+      "role": "backend",
+      "files": [
+        "pipeline/jobs/search.py",
+        "tests/test_jobs_search.py"
+      ],
+      "depends_on": [
+        "T-005",
+        "T-006",
+        "T-007"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE '^class JobSearchFilters\\(BaseModel\\)' pipeline/jobs/search.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE '^def posting_matches\\(' pipeline/jobs/search.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/search.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "for t in test_empty_filters_match_everything test_title_any_all_none test_quoted_phrase_matches_as_phrase test_location_inside_and_outside_radius test_unknown_location_follows_include_flag test_remote_workplace_filter test_salary_floor_and_unknown_salary_flag test_posted_within_days test_min_fit_score_excludes_unscored_unless_ignored test_unknown_filter_key_is_rejected; do venv/bin/python -m pytest tests/test_jobs_search.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research: Q6 and Implementation Sketch step 4. JobSearchFilters (pydantic, extra=forbid): title_any, title_all, title_none, keywords_any, keywords_all, keywords_none, skills_any, skills_all, locations[{label, lat, lon, radius_km, country}], countries, workplace[remote|hybrid|onsite], include_unknown_location, seniority[], salary_min, salary_currency, include_unknown_salary, posted_within_days, employment_types, companies_none, ats_kinds, min_fit_score. posting_matches(view, filters, now, ignore_fit=False) takes a plain view object so it works on stored rows and on not-yet-stored sweep results; returns (bool, reason). Phrase terms in quotes match as phrases; other terms on word boundaries. Empty filters match everything. min_fit_score: a posting with no fit_score does not match unless ignore_fit is true (the sweep passes true, because unstored postings are never scored). Tests (named in verify): test_empty_filters_match_everything, test_title_any_all_none, test_quoted_phrase_matches_as_phrase, test_location_inside_and_outside_radius, test_unknown_location_follows_include_flag, test_remote_workplace_filter, test_salary_floor_and_unknown_salary_flag, test_posted_within_days, test_min_fit_score_excludes_unscored_unless_ignored, test_unknown_filter_key_is_rejected. A location filter matches when any of the posting's stored places (locations_json, not only the primary one) is inside a radius.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n \"def prefilter|_role_matches|_location_matches|\\.contains\\(\" pipeline/jobs/ api/routers/jobs.py",
+        "candidates": [
+          {
+            "path": "pipeline/jobs/scoring.py",
+            "verdict": "prefilter gates LLM scoring from the single JobsProfile with substring rules; saved searches need many named filter sets and richer fields, so it stays as the scoring gate"
+          },
+          {
+            "path": "api/routers/jobs.py",
+            "verdict": "list_postings builds ad hoc LIKE filters inline; not reusable outside the route"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-012",
+      "title": "pipeline/jobs/search_store.py: rematch a saved search, match new postings, paginated results, mark seen",
+      "role": "backend",
+      "files": [
+        "pipeline/jobs/search_store.py",
+        "tests/test_jobs_search_store.py"
+      ],
+      "depends_on": [
+        "T-002",
+        "T-010",
+        "T-011"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE '^def rematch_search\\(' pipeline/jobs/search_store.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE '^def match_postings\\(' pipeline/jobs/search_store.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/search_store.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "for t in test_rematch_inserts_and_removes_matches test_rematch_drops_match_past_posted_window test_match_postings_only_enabled_searches test_delete_search_removes_its_matches test_results_page_and_total test_results_sort_orders test_results_exclude_closed_postings test_mark_seen_and_unseen_only; do venv/bin/python -m pytest tests/test_jobs_search_store.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "for t in test_rematch_all_covers_every_enabled_search; do venv/bin/python -m pytest tests/test_jobs_search_store.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "rematch_search(session, search): evaluates every open posting, inserts missing JobSearchMatch rows, deletes rows that no longer match (expired posted_within_days, changed filters, fit below floor), sets last_run_at. rematch_all(session) does that for every enabled search. match_postings(session, posting_ids): evaluates given postings against all enabled searches. delete_search(session, search_id) removes the search and its match rows (SQLite does not enforce the foreign key and can reuse the id). search_results(session, search_id, page, page_size, sort, unseen_only) joins posting, board, company; sort in posted, first_matched, fit, salary; returns (rows, total); closed postings excluded. mark_seen(session, search_id, posting_ids or all). Tests (named in verify): test_rematch_inserts_and_removes_matches, test_rematch_drops_match_past_posted_window, test_match_postings_only_enabled_searches, test_delete_search_removes_its_matches, test_results_page_and_total, test_results_sort_orders, test_results_exclude_closed_postings, test_mark_seen_and_unseen_only. Extra test: test_rematch_all_covers_every_enabled_search.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n \"JobSearchMatch|def .*results|limit\\(|offset\\(\" pipeline/ api/",
+        "candidates": [
+          {
+            "path": "pipeline/jobs/inventory.py",
+            "verdict": "owns board polling and posting upserts; match bookkeeping is a separate reason to change"
+          },
+          {
+            "path": "pipeline/packages/inventory.py",
+            "verdict": "package list queries; different entity"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-013",
+      "title": "pipeline/jobs/catalog.py: import public ATS board lists into JobBoardCatalog",
+      "role": "backend",
+      "files": [
+        "pipeline/jobs/catalog.py",
+        "tests/test_jobs_catalog.py"
+      ],
+      "depends_on": [
+        "T-002",
+        "T-003"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE '^def import_catalog\\(' pipeline/jobs/catalog.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'kalil0321/ats-scrapers' pipeline/jobs/catalog.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/catalog.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "for t in test_import_adds_rows_per_kind test_import_is_idempotent test_import_keeps_dead_rows_dead test_failed_kind_does_not_stop_others test_workday_row_uses_board_id_from_url test_unmappable_row_is_skipped_and_counted; do venv/bin/python -m pytest tests/test_jobs_catalog.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "for t in test_dotted_and_encoded_slugs_are_kept_whole test_slug_that_is_a_url_is_skipped_and_counted; do venv/bin/python -m pytest tests/test_jobs_catalog.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research: Lane 1. Source https://raw.githubusercontent.com/kalil0321/ats-scrapers/main/ats-companies/<ats>.csv (columns name,slug,url), kinds from JOBS_CATALOG_KINDS, fetched with pipeline.jobs.ats.fetch_text. The stored slug is the adapter's own board id: get_adapter(kind).match_url(url), falling back to the csv slug; a row neither yields is skipped and counted (Workday rows carry the tenant and site only in the url). import_catalog(session, kinds=None, fetch_fn=...) upserts on (ats_kind, slug), never resurrects dead rows, returns a summary (added, updated, skipped, failed kinds). A kind whose download fails is recorded and does not stop the others. Tests (named in verify): test_import_adds_rows_per_kind, test_import_is_idempotent, test_import_keeps_dead_rows_dead, test_failed_kind_does_not_stop_others, test_workday_row_uses_board_id_from_url, test_unmappable_row_is_skipped_and_counted. REVISED (plan review R2-3): for greenhouse, lever and ashby store the csv slug exactly as given (slugs contain dots and percent-encoding, e.g. monday.com); do NOT derive it from match_url. A slug that is itself a URL is skipped and counted. Workday only: board id from get_adapter('workday').match_url(url), no slug fallback. Extra tests: test_dotted_and_encoded_slugs_are_kept_whole, test_slug_that_is_a_url_is_skipped_and_counted. This supersedes the earlier sentence about match_url. Every upsert stamps last_seen_at (A-5). The earlier sentence about deriving the slug from match_url applies to Workday only.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n \"import_yc|import_csv|raw.githubusercontent|csv\\.\" pipeline/",
+        "candidates": [
+          {
+            "path": "pipeline/jobs/seeds.py",
+            "verdict": "import_yc/import_csv create JobCompany rows to resolve; the catalog is tens of thousands of already-resolved board slugs that must not become companies until promoted"
+          },
+          {
+            "path": "pipeline/jobs/ats/__init__.py",
+            "verdict": "fetch_text/_request_with_retry is the HTTP helper to reuse for the download"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-014",
+      "title": "pipeline/jobs/sweep.py: rotating catalog sweep that promotes a board when a posting matches a saved search",
+      "role": "backend",
+      "files": [
+        "pipeline/jobs/sweep.py",
+        "pipeline/jobs/seeds.py",
+        "tests/test_jobs_sweep.py"
+      ],
+      "depends_on": [
+        "T-010",
+        "T-012",
+        "T-013",
+        "T-028"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE '^def sweep_catalog\\(' pipeline/jobs/sweep.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE '\"catalog\"' pipeline/jobs/seeds.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/sweep.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "for t in test_matching_board_is_promoted_with_all_postings test_non_matching_board_writes_no_company_board_or_posting test_sweep_respects_budget_and_oldest_first test_three_failures_mark_board_dead test_no_enabled_search_sweeps_nothing test_existing_board_is_linked_not_duplicated test_muted_company_is_not_promoted test_second_sweep_creates_no_duplicates; do venv/bin/python -m pytest tests/test_jobs_sweep.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "venv/bin/python -m pytest tests/test_jobs_seeds.py -q",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "sweep_catalog(session, budget=None, get_adapter_fn=get_adapter, sleep_fn=...): picks up to JOBS_SWEEP_BOARDS_PER_RUN non-dead, non-promoted catalog rows, never-swept first then oldest last_swept_at; lists postings through the adapter; builds match views with the normalizers; if any posting matches any enabled saved search (ignore_fit=True), promotes: add_company(name, source=catalog) unless the name resolves to a muted company (then the row is marked swept and not promoted), insert JobBoard(resolved_by=catalog) unless one exists for (ats_kind, slug), set promoted_board_id, store all postings through inventory.poll_board (which also records matches, T-028). Otherwise only open_jobs and last_swept_at change and no company, board or posting row is written. Adapter error bumps fail_count; 3 consecutive failures mark dead; a success resets it. sleep_fn(JOBS_SWEEP_DELAY_SECONDS) between boards. With no enabled saved search the sweep does nothing and says so in its summary. Returns SweepSummary. Tests (named in verify): test_matching_board_is_promoted_with_all_postings, test_non_matching_board_writes_no_company_board_or_posting, test_sweep_respects_budget_and_oldest_first, test_three_failures_mark_board_dead, test_no_enabled_search_sweeps_nothing, test_existing_board_is_linked_not_duplicated, test_muted_company_is_not_promoted, test_second_sweep_creates_no_duplicates. Commit after each catalog row, before sleep_fn and before the next fetch, as poll_all does, so the SQLite write lock is never held across network calls (A-4). Greenhouse, Lever and Ashby list_postings return [] for a missing board, so on an empty result call adapter.probe(slug) when the adapter has probe; None counts as a failure toward dead, a hit is a success with 0 jobs (A-3).",
+      "reuse": {
+        "decision": "compose",
+        "searched": "rg -n \"def poll_all|def poll_board|def add_company|_SOURCE_VALUES|list_postings\\(\" pipeline/jobs/",
+        "candidates": [
+          {
+            "path": "pipeline/jobs/inventory.py",
+            "verdict": "poll_board upserts postings for an existing JobBoard; sweep calls it after promotion instead of duplicating upsert logic"
+          },
+          {
+            "path": "pipeline/jobs/seeds.py",
+            "verdict": "add_company upserts a JobCompany; extend _SOURCE_VALUES with catalog and call it on promotion"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-015",
+      "title": "scheduler: jobs_refresh runs resolve, poll, catalog sweep, saved-search matching, then scoring",
+      "role": "backend",
+      "files": [
+        "api/scheduler.py",
+        "tests/test_scheduler_jobs.py"
+      ],
+      "depends_on": [
+        "T-014",
+        "T-028"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE 'sweep_catalog' api/scheduler.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'rematch_all' api/scheduler.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'import_catalog' api/scheduler.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" api/scheduler.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "for t in test_jobs_refresh_runs_steps_in_order test_failing_step_does_not_stop_later_steps test_catalog_import_runs_only_when_empty_or_stale test_rematch_runs_after_scoring; do venv/bin/python -m pytest tests/test_scheduler_jobs.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "venv/bin/python -m pytest tests/test_scheduler_jobs.py -q",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "_run_jobs_scheduled order: resolve_pending, poll_all, import_catalog when the catalog is empty or its newest added_at is older than 7 days, sweep_catalog, score_new, rematch_all (so min_fit_score and posted_within_days reflect fresh scores and dates). One job, sequential, single SQLite writer. Each step runs in its own try; on failure the session is rolled back, the failure logged, and later steps still run. Tests (named in verify) in tests/test_scheduler_jobs.py: test_jobs_refresh_runs_steps_in_order, test_failing_step_does_not_stop_later_steps, test_catalog_import_runs_only_when_empty_or_stale, test_rematch_runs_after_scoring. Catalog staleness uses max(JobBoardCatalog.last_seen_at) (A-5)."
+    },
+    {
+      "id": "T-016",
+      "title": "scoring: score saved-search matches first; role prefilter requires every word of a target role",
+      "role": "backend",
+      "files": [
+        "pipeline/jobs/scoring.py",
+        "tests/test_jobs_scoring.py"
+      ],
+      "depends_on": [
+        "T-012"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE 'JobSearchMatch' pipeline/jobs/scoring.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/scoring.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "for t in test_matched_postings_are_scored_first_under_cap test_single_shared_word_does_not_match_role test_all_role_words_in_title_match; do venv/bin/python -m pytest tests/test_jobs_scoring.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "venv/bin/python -m pytest tests/test_jobs_scoring.py -q",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research: Risks, scoring backlog. _unscored_candidates orders postings that have a JobSearchMatch row ahead of the rest, newest first, and still honours JOBS_MAX_SCORE_PER_RUN. _role_matches: substring either way, or every token of a target role present in the title (was any single token, scoring.py:126-141). Tests (named in verify) in tests/test_jobs_scoring.py: test_matched_postings_are_scored_first_under_cap, test_single_shared_word_does_not_match_role, test_all_role_words_in_title_match."
+    },
+    {
+      "id": "T-017",
+      "title": "api/routers/job_search.py: saved-search CRUD, run now, paginated results, mark seen",
+      "role": "backend",
+      "files": [
+        "api/routers/job_search.py",
+        "api/main.py",
+        "tests/test_api_job_search.py"
+      ],
+      "depends_on": [
+        "T-012"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE '@router\\.post\\(\"/jobs/searches\"' api/routers/job_search.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'job_search\\.router' api/main.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" api/routers/job_search.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "for t in test_create_search_matches_stored_postings_immediately test_update_search_rematches test_delete_search_removes_matches test_results_are_paged_with_total test_invalid_filters_return_422 test_run_now_rematches test_mark_seen_clears_unseen_count test_mutation_without_requested_with_header_is_rejected; do venv/bin/python -m pytest tests/test_api_job_search.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "venv/bin/python -m pytest tests/test_api_security.py -q",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Routes under /api: GET /jobs/searches (with match and unseen counts), POST /jobs/searches, GET/PUT/DELETE /jobs/searches/{id}, POST /jobs/searches/{id}/run, GET /jobs/searches/{id}/results?page&page_size&sort&unseen (body {items, total, page, page_size}), POST /jobs/searches/{id}/seen. POST and PUT call rematch_search so a new or edited search lists stored matches at once; DELETE uses delete_search so match rows go too. Filters validated with JobSearchFilters; invalid filters give 422. Register in api/main.py, literal paths before parameterized ones. Tests (named in verify): test_create_search_matches_stored_postings_immediately, test_update_search_rematches, test_delete_search_removes_matches, test_results_are_paged_with_total, test_invalid_filters_return_422, test_run_now_rematches, test_mark_seen_clears_unseen_count, test_mutation_without_requested_with_header_is_rejected.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n \"APIRouter\\(|include_router|/jobs/\" api/main.py api/routers/",
+        "candidates": [
+          {
+            "path": "api/routers/jobs.py",
+            "verdict": "378 lines of companies/boards/postings routes; saved searches are a separate resource and would push it past a reviewable size"
+          },
+          {
+            "path": "api/routers/job_apply.py",
+            "verdict": "794 lines of profile/application/assist routes; unrelated resource"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-018",
+      "title": "api/routers/job_search.py: filter preview, place suggestions, skill list, catalog status and import",
+      "role": "backend",
+      "files": [
+        "api/routers/job_search.py",
+        "tests/test_api_job_search_support.py"
+      ],
+      "depends_on": [
+        "T-017",
+        "T-013"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE '@router\\.post\\(\"/jobs/searches/preview\"' api/routers/job_search.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE '@router\\.get\\(\"/jobs/places\"' api/routers/job_search.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE '@router\\.get\\(\"/jobs/catalog\"' api/routers/job_search.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "for t in test_preview_returns_total_and_sample_without_saving test_places_suggests_cities test_skills_lists_canonical_names test_catalog_status_counts_per_kind test_catalog_import_adds_rows; do venv/bin/python -m pytest tests/test_api_job_search_support.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "venv/bin/python -m pytest tests/test_api_job_search.py -q",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "POST /jobs/searches/preview (filters in body; returns total and first 25 matches over stored open postings, saves nothing), GET /jobs/places?q= (suggest_places, max 10), GET /jobs/skills (canonical names and categories), GET /jobs/catalog (counts per ATS kind: total, swept, promoted, dead; last import time), POST /jobs/catalog/import (runs import_catalog in the request with a timeout, like _research_with_timeout in api/routers/jobs.py). Tests (named in verify): test_preview_returns_total_and_sample_without_saving, test_places_suggests_cities, test_skills_lists_canonical_names, test_catalog_status_counts_per_kind, test_catalog_import_adds_rows. Catalog last import time is max(last_seen_at) (A-5).",
+      "reuse": {
+        "decision": "extend",
+        "searched": "rg -n \"_research_with_timeout|suggest|/jobs/\" api/routers/",
+        "candidates": [
+          {
+            "path": "api/routers/job_search.py",
+            "verdict": "created by T-017 for saved searches; these read-only helpers serve the same filter builder, so they extend it"
+          },
+          {
+            "path": "api/routers/jobs.py",
+            "verdict": "_research_with_timeout is the pattern for a bounded in-request long call; copied in shape, not imported, because it is private to that router"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-019",
+      "title": "api/routers/jobs.py: paginated postings, posting detail with description, parsed fields in output, rescan uses poll_board",
+      "role": "backend",
+      "files": [
+        "api/routers/jobs.py",
+        "tests/test_api_jobs.py"
+      ],
+      "depends_on": [
+        "T-010",
+        "T-028"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE '@router\\.get\\(\"/jobs/postings/count\"' api/routers/jobs.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE '@router\\.get\\(\"/jobs/postings/\\{id\\}\"' api/routers/jobs.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" api/routers/jobs.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "for t in test_postings_limit_and_offset test_postings_count_matches_filters test_posting_detail_includes_description_text test_posting_detail_unknown_id_is_404 test_posting_out_includes_parsed_fields test_rescan_uses_poll_board; do venv/bin/python -m pytest tests/test_api_jobs.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "venv/bin/python -m pytest tests/test_api_jobs.py -q",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "GET /jobs/postings gains limit (default 100, max 500) and offset. The total comes from a new GET /jobs/postings/count taking the same filters and returning {total} (a response header would need CORS expose_headers and a different web request helper; plan review F6). Both routes share one filter builder. PostingOut gains posted_at, department, workplace_type, seniority, salary_min, salary_max, salary_currency, city, country, skills. New GET /jobs/postings/{id} returns the same plus description_text. Literal /jobs/postings/count is declared before /jobs/postings/{id}. rescan_company calls inventory.poll_board instead of its own copy (repo review :294). Tests (named in verify) in tests/test_api_jobs.py: test_postings_limit_and_offset, test_postings_count_matches_filters, test_posting_detail_includes_description_text, test_posting_detail_unknown_id_is_404, test_posting_out_includes_parsed_fields, test_rescan_uses_poll_board."
+    },
+    {
+      "id": "T-020",
+      "title": "digest: new saved-search matches appear as jobs items",
+      "role": "backend",
+      "files": [
+        "pipeline/collectors/jobs.py",
+        "tests/test_collector_jobs.py"
+      ],
+      "depends_on": [
+        "T-012"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE 'JobSearchMatch' pipeline/collectors/jobs.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/collectors/jobs.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "for t in test_new_saved_search_match_is_emitted test_match_from_search_with_notify_off_is_not_emitted test_match_outside_window_is_not_emitted test_high_fit_posting_matched_by_search_is_emitted_once; do venv/bin/python -m pytest tests/test_collector_jobs.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "for t in test_search_matches_are_capped_with_summary_item; do venv/bin/python -m pytest tests/test_collector_jobs.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "venv/bin/python -m pytest tests/test_collector_jobs.py tests/test_health.py -q",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "collect_jobs adds one item per posting first matched inside the window by a search with notify on, naming the search; a posting already emitted as a high-fit item is not emitted twice. No new source id (docs/solutions/package-tracking.md: adding a source breaks pinned known_sources tests). Tests (named in verify) in tests/test_collector_jobs.py: test_new_saved_search_match_is_emitted, test_match_from_search_with_notify_off_is_not_emitted, test_match_outside_window_is_not_emitted, test_high_fit_posting_matched_by_search_is_emitted_once. At most 10 items per search per digest, newest first, plus one summary item giving the remaining count, so a new broad search cannot flood the digest (A-6). Extra test: test_search_matches_are_capped_with_summary_item."
+    },
+    {
+      "id": "T-021",
+      "title": "web/composables/useJobSearchApi.ts: typed fetchers for saved searches, results, preview, places, skills, catalog",
+      "role": "frontend",
+      "files": [
+        "web/composables/useJobSearchApi.ts",
+        "web/tests/useJobSearchApi.test.ts"
+      ],
+      "depends_on": [
+        "T-017",
+        "T-018"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE 'export function useJobSearchApi' web/composables/useJobSearchApi.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE '/jobs/searches' web/composables/useJobSearchApi.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE '/jobs/places' web/composables/useJobSearchApi.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'TODO|PLACEHOLDER' web/composables/useJobSearchApi.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qF 'lists saved searches' web/tests/useJobSearchApi.test.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qF 'creates a saved search' web/tests/useJobSearchApi.test.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qF 'fetches a results page' web/tests/useJobSearchApi.test.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qF 'previews filters without saving' web/tests/useJobSearchApi.test.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qF 'suggests places' web/tests/useJobSearchApi.test.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qF 'reads catalog status' web/tests/useJobSearchApi.test.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "cd web && npx vitest run tests/useJobSearchApi.test.ts --reporter=dot",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "All exported types prefixed JobSearch (Nuxt auto-import collision, progress.md T-031 ruling). Uses the request helper under web/utils/api. Test titles (grepped in verify): 'lists saved searches'; 'creates a saved search'; 'fetches a results page'; 'previews filters without saving'; 'suggests places'; 'reads catalog status'. Paths in the composable are written without the /api prefix (the url helper adds it), as in useJobsApi.ts.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n \"export function use|export (interface|type) \" web/composables/ web/utils/",
+        "candidates": [
+          {
+            "path": "web/composables/useJobsApi.ts",
+            "verdict": "230 lines covering companies, postings, apply and assist; a second composable keeps the saved-search surface separate and reuses the shared request helper in web/utils/api"
+          },
+          {
+            "path": "web/composables/useDomainsApi.ts",
+            "verdict": "pattern to follow; its exported type names collided with jobs types once, so every new type is prefixed JobSearch"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-022",
+      "title": "web/components/JobSearchFilterForm.vue: filter builder with titles, keywords, skills, places with radius, workplace, seniority, salary, age, exclusions and live match count",
+      "role": "frontend",
+      "files": [
+        "web/components/JobSearchFilterForm.vue",
+        "web/tests/JobSearchFilterForm.test.ts"
+      ],
+      "depends_on": [
+        "T-021"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE 'data-testid=\"job-search-filter-form\"' web/components/JobSearchFilterForm.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'radius' web/components/JobSearchFilterForm.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'TODO|PLACEHOLDER' web/components/JobSearchFilterForm.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qF 'emits updated filters when a title term is added' web/tests/JobSearchFilterForm.test.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qF 'adds a place with a radius' web/tests/JobSearchFilterForm.test.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qF 'toggles workplace types' web/tests/JobSearchFilterForm.test.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qF 'shows the live match count' web/tests/JobSearchFilterForm.test.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "cd web && npx vitest run tests/JobSearchFilterForm.test.ts --reporter=dot",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "v-model of a JobSearchFilters object. Chip inputs for term lists; skills select fed by GET /jobs/skills with free entry; place picker fed by GET /jobs/places with a radius per place; debounced call to preview shows the match count. Follows web/DESIGN.md; every input has a data-testid. Test titles (grepped in verify): 'emits updated filters when a title term is added'; 'adds a place with a radius'; 'toggles workplace types'; 'shows the live match count'.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n \"q-select|use-chips|q-form\" web/components/ web/pages/jobs/",
+        "candidates": [
+          {
+            "path": "web/components/JobsProfilePanel.vue",
+            "verdict": "edits the single applicant profile (target roles, locations as free text); a saved-search filter set has different fields and many instances"
+          },
+          {
+            "path": "web/components/ui",
+            "verdict": "shared shells (DialogShell, PageHeader); reuse them, they hold no filter inputs"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-023",
+      "title": "web/pages/jobs/searches.vue: saved-search list, create/edit dialog, results table with paging, sort and mark seen; Searches tab",
+      "role": "frontend",
+      "files": [
+        "web/pages/jobs/searches.vue",
+        "web/pages/jobs.vue",
+        "web/tests/job-searches.test.ts"
+      ],
+      "depends_on": [
+        "T-022"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE 'to=\"/jobs/searches\"' web/pages/jobs.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'useJobSearchApi' web/pages/jobs/searches.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'JobSearchFilterForm' web/pages/jobs/searches.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'TODO|PLACEHOLDER' web/pages/jobs/searches.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qF 'lists saved searches with unseen counts' web/tests/job-searches.test.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qF 'creates a search from the dialog' web/tests/job-searches.test.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qF 'pages through results' web/tests/job-searches.test.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qF 'marks results seen' web/tests/job-searches.test.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qF 'shows the empty state' web/tests/job-searches.test.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "cd web && npx vitest run tests/job-searches.test.ts --reporter=dot",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Tab added to web/pages/jobs.vue after Postings. Results rows open the existing JobDetailDialog and offer the existing apply flow. Empty state explains that results come from followed companies now and from the wider board catalog as the sweep reaches them. Test titles (grepped in verify): 'lists saved searches with unseen counts'; 'creates a search from the dialog'; 'pages through results'; 'marks results seen'; 'shows the empty state'.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n \"q-route-tab|q-table|DialogShell\" web/pages/ web/components/",
+        "candidates": [
+          {
+            "path": "web/pages/jobs/index.vue",
+            "verdict": "Postings list with four inline filters over every posting; saved searches need their own list, editor and per-search results, so a sibling sub-route like applications.vue"
+          },
+          {
+            "path": "web/components/ui",
+            "verdict": "DialogShell and PageHeader reused for the editor dialog"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-025",
+      "title": "web/components/JobCatalogCard.vue: board catalog coverage and import button on the Searches page",
+      "role": "frontend",
+      "files": [
+        "web/components/JobCatalogCard.vue",
+        "web/pages/jobs/searches.vue",
+        "web/tests/JobCatalogCard.test.ts"
+      ],
+      "depends_on": [
+        "T-023"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE 'data-testid=\"job-catalog-card\"' web/components/JobCatalogCard.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'JobCatalogCard' web/pages/jobs/searches.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'TODO|PLACEHOLDER' web/components/JobCatalogCard.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qF 'shows catalog counts per ATS' web/tests/JobCatalogCard.test.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qF 'imports the catalog on click' web/tests/JobCatalogCard.test.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "cd web && npx vitest run tests/JobCatalogCard.test.ts tests/job-searches.test.ts --reporter=dot",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Shows per ATS kind: boards known, swept, promoted, dead; last import; Import button calls POST /jobs/catalog/import. Credits the dataset source by name. Test titles (grepped in verify): 'shows catalog counts per ATS'; 'imports the catalog on click'.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n \"q-card|HealthList|import-yc\" web/components/ web/pages/",
+        "candidates": [
+          {
+            "path": "web/components/JobCompaniesPanel.vue",
+            "verdict": "514 lines: followed companies and their imports; catalog coverage is about unfollowed boards and belongs beside searches"
+          },
+          {
+            "path": "web/components/HealthList.vue",
+            "verdict": "collector health rows; different data shape"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-026",
+      "title": "tests/test_jobs_search_e2e.py: catalog import, saved search, sweep, promotion, results and digest end to end",
+      "role": "test",
+      "files": [
+        "tests/test_jobs_search_e2e.py"
+      ],
+      "depends_on": [
+        "T-015",
+        "T-017",
+        "T-020"
+      ],
+      "verify": [
+        {
+          "cmd": "for t in test_search_first_flow_end_to_end; do venv/bin/python -m pytest tests/test_jobs_search_e2e.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "test-only: the product is the scenario test; every production symbol it exercises is pinned by its own task. Fake adapters and a fake catalog fetch, real SQLite file, real routers through TestClient. Asserts: a non-matching board stays unpromoted, a matching board becomes a company and board with all postings stored, results page and sort work, a second sweep creates no duplicates, digest lists the new match. Test (named in verify): test_search_first_flow_end_to_end.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -ln \"e2e\" tests/",
+        "candidates": [
+          {
+            "path": "tests/test_jobs_e2e.py",
+            "verdict": "v1 company-first flow through apply; the search-first flow is a separate scenario and would double that file"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-027",
+      "title": "docs: README Jobs section for saved searches and the board catalog, dataset attribution, CHANGELOG entry",
+      "role": "infra",
+      "files": [
+        "README.md",
+        "CHANGELOG.md"
+      ],
+      "depends_on": [
+        "T-015",
+        "T-023",
+        "T-025"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE 'Saved searches' README.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'GeoNames' README.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'kalil0321/ats-scrapers' README.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'JOBS_SWEEP_BOARDS_PER_RUN' README.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'JOBS_RESOLVE_RETRY_DAYS' README.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qiE 'saved search' CHANGELOG.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE '3\\.12' README.md",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "README: how search-first works, the filter list, the sweep budget keys, what is not covered yet (aggregator sources, company profiles). Attribution: GeoNames (CC BY 4.0) and the kalil0321/ats-scrapers board lists. CHANGELOG: Unreleased section entry."
+    },
+    {
+      "id": "T-028",
+      "title": "inventory: poll_board records saved-search matches for the board's open postings",
+      "role": "backend",
+      "files": [
+        "pipeline/jobs/inventory.py",
+        "tests/test_jobs_inventory.py"
+      ],
+      "depends_on": [
+        "T-012"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE 'match_postings' pipeline/jobs/inventory.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/inventory.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "for t in test_poll_all_records_match_for_enabled_search test_poll_board_records_no_match_for_disabled_search test_closed_posting_gets_no_new_match; do venv/bin/python -m pytest tests/test_jobs_inventory.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "venv/bin/python -m pytest tests/test_jobs_inventory.py -q",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Plan review F3. After upserting a board's postings, poll_board calls search_store.match_postings for that board's open posting ids, so the daily poll, the catalog sweep and a manual rescan share one path. Tests (named in verify): test_poll_all_records_match_for_enabled_search, test_poll_board_records_no_match_for_disabled_search, test_closed_posting_gets_no_new_match."
+    },
+    {
+      "id": "T-029",
+      "title": "web: posting detail shows description, pay, seniority, skills and posted date; Postings page pages through results",
+      "role": "frontend",
+      "files": [
+        "web/components/JobDetailDialog.vue",
+        "web/pages/jobs/index.vue",
+        "web/composables/useJobsApi.ts",
+        "web/tests/JobDetailDialog.test.ts",
+        "web/tests/jobs.test.ts",
+        "web/tests/useJobsApi.test.ts"
+      ],
+      "depends_on": [
+        "T-019"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE 'description_text' web/components/JobDetailDialog.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'v-html' web/components/JobDetailDialog.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE '/jobs/postings/count' web/composables/useJobsApi.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qF 'shows the posting description as plain text' web/tests/JobDetailDialog.test.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qF 'shows pay, seniority and skills' web/tests/JobDetailDialog.test.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qF 'pages through postings using the count route' web/tests/jobs.test.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qF 'countPostings calls the count route with the same filters' web/tests/useJobsApi.test.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "cd web && npx vitest run tests/JobDetailDialog.test.ts tests/jobs.test.ts tests/useJobsApi.test.ts --reporter=dot",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "JobDetailDialog fetches GET /jobs/postings/{id} for description_text and renders it as plain text (never v-html: descriptions are untrusted). Postings page uses limit/offset and GET /jobs/postings/count with a pager. useJobsApi gains getPosting, countPostings and paging params; type names stay Job-prefixed. Test titles (grepped in verify): in JobDetailDialog.test.ts 'shows the posting description as plain text' and 'shows pay, seniority and skills'; in jobs.test.ts 'pages through postings using the count route'; in useJobsApi.test.ts 'countPostings calls the count route with the same filters'. Supersedes T-024 (plan review R2-4: web/tests/useJobsApi.test.ts must be owned by this task)."
+    }
+  ]
+}
