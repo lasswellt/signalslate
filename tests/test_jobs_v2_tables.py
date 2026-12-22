@@ -4,6 +4,8 @@ Tests for the jobs search columns added to JobPosting and JobCompany.
 The migration matters more than the model: data/ survives redeploys, so a database created by the
 first jobs release must gain the new columns in place and keep its rows readable.
 """
+import pytest
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from pipeline import db
@@ -68,3 +70,32 @@ def test_new_posting_columns_default_to_none():
         session.commit()
         session.refresh(posting)
         assert all(getattr(posting, name) is None for name in POSTING_COLUMNS)
+
+# --- saved-search and board-catalog tables: uniqueness guarantees ---
+
+
+
+def _insert(row) -> int:
+    with db.get_session() as session:
+        session.add(row)
+        session.commit()
+        session.refresh(row)
+        return row.id
+
+
+def test_search_match_is_unique_per_search_and_posting():
+    first = _insert(db.JobSavedSearch(name="python"))
+    second = _insert(db.JobSavedSearch(name="remote"))
+    _insert(db.JobSearchMatch(search_id=first, posting_id=1))
+    _insert(db.JobSearchMatch(search_id=first, posting_id=2))
+    _insert(db.JobSearchMatch(search_id=second, posting_id=1))
+    with pytest.raises(IntegrityError):
+        _insert(db.JobSearchMatch(search_id=first, posting_id=1))
+
+
+def test_catalog_row_is_unique_per_kind_and_slug():
+    _insert(db.JobBoardCatalog(ats_kind="greenhouse", slug="acme", dataset="example"))
+    _insert(db.JobBoardCatalog(ats_kind="lever", slug="acme", dataset="example"))
+    _insert(db.JobBoardCatalog(ats_kind="greenhouse", slug="globex", dataset="example"))
+    with pytest.raises(IntegrityError):
+        _insert(db.JobBoardCatalog(ats_kind="greenhouse", slug="acme", dataset="other"))

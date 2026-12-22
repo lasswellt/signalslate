@@ -343,6 +343,58 @@ class JobApplication(SQLModel, table=True):
     submitted_at: Optional[datetime] = None
 
 
+class JobSavedSearch(SQLModel, table=True):
+    """
+    A search the owner keeps: discovery starts from these, not from a list of companies. `filters`
+    is JSON text so a new filter kind needs no schema change.
+    """
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str
+    filters: str = "{}"  # JSON object of search filters
+    enabled: bool = True
+    notify: bool = False  # opt-in: new matches reach the morning digest
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+    last_run_at: Optional[datetime] = None
+
+
+class JobSearchMatch(SQLModel, table=True):
+    """
+    A posting that matched a saved search, stored so results can be paged in SQL. UNIQUE(search_id,
+    posting_id): re-running a search must not reset `first_matched_at` or resurface a seen match.
+    """
+    id: Optional[int] = Field(default=None, primary_key=True)
+    search_id: int = Field(foreign_key="jobsavedsearch.id", index=True)
+    posting_id: int = Field(foreign_key="jobposting.id", index=True)
+    first_matched_at: datetime = Field(default_factory=utcnow)
+    seen_at: Optional[datetime] = None
+
+    __table_args__ = (UniqueConstraint("search_id", "posting_id"),)
+
+
+class JobBoardCatalog(SQLModel, table=True):
+    """
+    A board known from a public dataset but not necessarily followed. Kept apart from JobBoard
+    because polling and the Companies page assume every company there is one the owner follows;
+    a catalog row is promoted only once it yields a match. UNIQUE(ats_kind, slug): re-importing a
+    dataset updates the row instead of duplicating it.
+    """
+    id: Optional[int] = Field(default=None, primary_key=True)
+    ats_kind: str
+    slug: str
+    name: Optional[str] = None
+    dataset: str  # which public dataset listed it, for attribution
+    added_at: datetime = Field(default_factory=utcnow)
+    last_seen_at: datetime = Field(default_factory=utcnow)  # every import upsert; max = last import
+    last_swept_at: Optional[datetime] = None
+    open_jobs: Optional[int] = None  # None until first swept
+    fail_count: int = 0
+    dead: bool = False
+    promoted_board_id: Optional[int] = Field(default=None, foreign_key="jobboard.id")
+
+    __table_args__ = (UniqueConstraint("ats_kind", "slug"),)
+
+
 class Package(SQLModel, table=True):
     """
     One tracked shipment — state, not an event, like Domain/JobPosting. Identity is partial-unique:
