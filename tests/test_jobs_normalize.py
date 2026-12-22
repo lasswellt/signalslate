@@ -107,3 +107,10 @@ def test_perk_with_a_period_is_not_pay(text):
     # A period alone does not make a lone amount a salary: the noun after it says what it is.
     parsed = parse_salary(text)
     assert (parsed.salary_min, parsed.salary_max) == (None, None)
+
+
+def test_perk_range_does_not_replace_or_blank_the_base_range():
+    parsed = parse_salary("Base salary: $150,000 - $180,000. We also offer a $10,000 - $20,000 signing bonus.")
+    assert (parsed.salary_min, parsed.salary_max) == (150000, 180000)
+    budget = parse_salary("$50,000 - $100,000 marketing budget")
+    assert (budget.salary_min, budget.salary_max) == (None, None)

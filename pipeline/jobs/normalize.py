@@ -248,9 +248,10 @@ def _read_salary(text: str, match: re.Match) -> Optional[ParsedSalary]:
     if not stated:
         earlier = _PERIOD_BEFORE.search(before)
         stated = earlier[1] if earlier else None
-    # A range already reads as pay, whatever word comes next. A lone amount does not, even with a
-    # period: "$12,000 annual learning stipend" is a perk, not a salary.
-    if not is_range and _NOT_PAY.search(after):
+    # The noun right after the figure says what it is: "$12,000 annual learning stipend" and
+    # "$10,000 - $20,000 signing bonus" are perks. _NOT_PAY only looks at a directly attached noun,
+    # so "$120K - $150K • Offers Bonus" and "... per year. Annual bonus eligible." stay pay.
+    if _NOT_PAY.search(after):
         return None
     if stated:
         period = _PERIOD_NAMES.get(stated.lower())  # weekly/daily are unsupported, not yearly

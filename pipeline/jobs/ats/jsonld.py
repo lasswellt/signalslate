@@ -33,6 +33,7 @@ import hashlib
 import json
 from html.parser import HTMLParser
 from typing import Any, Optional
+from urllib.parse import urljoin
 
 from pipeline.jobs.ats import BoardInfo, RawPosting, fetch_text
 
@@ -151,7 +152,8 @@ def _posting_from_node(node: dict, page_url: str) -> RawPosting:
     return RawPosting(
         external_id=_external_id(node, page_url),
         title=node.get("title") or node.get("name") or "",
-        url=node.get("url") or page_url,
+        # Sites often publish a relative link; only absolute http(s) links are kept downstream.
+        url=urljoin(page_url, node.get("url") or page_url),
         description=node.get("description") or "",
         location=_location(node),
         posted_at=node.get("datePosted"),

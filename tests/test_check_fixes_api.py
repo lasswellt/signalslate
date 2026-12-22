@@ -225,3 +225,29 @@ def test_muted_company_matches_leave_the_search_counts(tmp_path, monkeypatch):
     assert results["total"] == 1
     counts = {key: value for key, value in listed.items() if isinstance(value, int) and key != "id"}
     assert 2 not in counts.values(), counts
+
+
+def test_jsonld_relative_posting_url_is_resolved_against_the_page():
+    from pipeline.jobs.ats import jsonld
+
+    node = {"@type": "JobPosting", "title": "Engineer", "url": "/careers/1"}
+    assert jsonld._posting_from_node(node, "https://acme.example/careers").url == "https://acme.example/careers/1"
+
+
+def test_following_a_catalog_company_by_hand_makes_it_the_owners(tmp_path, monkeypatch):
+    from sqlmodel import SQLModel, create_engine
+
+    from pipeline import db
+    from pipeline.jobs.seeds import add_company
+
+    engine = create_engine(f"sqlite:///{tmp_path / 'seeds.db'}", connect_args={"check_same_thread": False})
+    monkeypatch.setattr(db, "engine", engine)
+    SQLModel.metadata.create_all(engine)
+    with db.get_session() as session:
+        add_company(session, "Acme", source="catalog")
+        session.commit()
+        row = add_company(session, "acme", source="manual")
+        session.commit()
+        assert row.source == "manual"
+        # The catalog never takes a company back.
+        assert add_company(session, "Acme", source="catalog").source == "manual"

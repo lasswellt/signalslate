@@ -128,6 +128,10 @@ def add_company(session: "db.Session", name: str, domain: Optional[str] = None, 
     now = utcnow()
     if row is None:
         row = JobCompany(name=normalized_name, domain=domain, source=source, status="active", first_seen=now)
+    elif row.source == "catalog" and source != "catalog":
+        # The owner (or one of their own sources) now follows a company the catalog found first:
+        # it stops being a catalog company, so later catalog boards of that name cannot attach to it.
+        row.source = source
     row.last_seen = now
     session.add(row)
     return row
