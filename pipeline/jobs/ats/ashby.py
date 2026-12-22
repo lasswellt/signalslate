@@ -5,8 +5,10 @@ Design decisions:
 
 - Uses Ashby's public, unauthenticated job-board API (api.ashbyhq.com/posting-api/job-board/
   {board_name}), not the candidate-facing jobs.ashbyhq.com pages, for structured posting data.
-  includeCompensation=true is passed so a future comp_text mapping has the field available, though
-  RawPosting.comp_text isn't populated here since the task doesn't call for it.
+  includeCompensation=true is passed because the payload omits the compensation object that
+  comp_text comes from without it.
+- The payload has no "description" key, only descriptionPlain and descriptionHtml; plain is
+  preferred so markup doesn't leak into content hashing and text parsing.
 - probe()/list_postings() route entirely through pipeline.jobs.ats.fetch_json() (never call
   requests directly), matching greenhouse.py/lever.py's pattern and tests/test_jobs_ats_base.py's
   requests-stubbing convention.
@@ -112,14 +114,23 @@ class AshbyAdapter:
         for job in data.get("jobs") or []:
             if job.get("isListed") is False:
                 continue
+            compensation = job.get("compensation") or {}
             postings.append(
                 RawPosting(
                     external_id=str(job.get("id")),
                     title=job.get("title") or "",
                     url=job.get("jobUrl") or "",
-                    description=job.get("description") or "",
+                    description=job.get("descriptionPlain") or job.get("descriptionHtml") or "",
                     location=job.get("location"),
+                    remote=job.get("isRemote"),
+                    comp_text=(
+                        compensation.get("compensationTierSummary")
+                        or compensation.get("scrapeableCompensationSalarySummary")
+                    ),
                     posted_at=job.get("publishedAt"),
+                    department=job.get("department") or job.get("team"),
+                    workplace_type=job.get("workplaceType"),
+                    employment_type=job.get("employmentType"),
                 )
             )
         return postings
