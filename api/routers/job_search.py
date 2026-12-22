@@ -1,5 +1,6 @@
 """
-Saved-search routes: CRUD, run now, paged results and mark-seen over pipeline.jobs.search_store.
+Saved-search routes: CRUD, run now, paged results and mark-seen over pipeline.jobs.search_store,
+plus what the search editor needs: filter preview, place and skill lookups, and the board catalog.
 
 Design decisions:
 
@@ -7,8 +8,12 @@ Design decisions:
   once instead of staying empty until the next daily run.
 - Match and unseen counts skip closed postings, the same as the results page: search_store keeps
   their match rows so a reopened posting does not come back as new.
+- A catalog import runs on a single worker thread: two at once would collide on the catalog's
+  unique key, and the request stops waiting after a fixed time while the import carries on.
 """
+import concurrent.futures
 import json
+import logging
 from typing import Annotated, Literal, Optional
 
 from fastapi import APIRouter, Query, Response
@@ -20,14 +25,34 @@ from api.errors import coded
 from api.serialize import iso_z
 from pipeline import db
 from pipeline.clock import utcnow
-from pipeline.db import JobBoard, JobCompany, JobPosting, JobSavedSearch, JobSearchMatch
-from pipeline.jobs.search import JobSearchFilters
+from pipeline.db import (
+    JobBoard,
+    JobBoardCatalog,
+    JobCompany,
+    JobPosting,
+    JobSavedSearch,
+    JobSearchMatch,
+)
+from pipeline.jobs.catalog import import_catalog
+from pipeline.jobs.geo import suggest_places
+from pipeline.jobs.search import JobSearchFilters, posting_matches
 from pipeline.jobs.search_store import (
     MAX_RESULTS_PAGE,
+    _open_postings,
+    _view,
     delete_search,
     mark_seen,
     rematch_search,
     search_results,
+)
+from pipeline.jobs.skills import _SKILLS_PATH
+
+_log = logging.getLogger(__name__)
+
+_PREVIEW_SIZE = 25
+_IMPORT_TIMEOUT_SECONDS = 60
+_import_executor = concurrent.futures.ThreadPoolExecutor(
+    max_workers=1, thread_name_prefix="jobs-catalog"
 )
 
 router = APIRouter(tags=["job-search"])
@@ -107,6 +132,45 @@ class MarkSeenOut(BaseModel):
     marked: int
 
 
+class PreviewOut(BaseModel):
+    items: list[SearchResultOut]  # newest first; first_matched_at and seen_at are always null
+    total: int
+
+
+class PlaceOut(BaseModel):
+    city: Optional[str]
+    region: Optional[str]
+    country: Optional[str]
+    lat: Optional[float]
+    lon: Optional[float]
+    geoname_id: Optional[int]
+
+
+class SkillOut(BaseModel):
+    name: str
+    category: str
+
+
+class CatalogKindOut(BaseModel):
+    ats_kind: str
+    total: int
+    swept: int
+    promoted: int
+    dead: int
+
+
+class CatalogOut(BaseModel):
+    kinds: list[CatalogKindOut]
+    last_imported_at: Optional[str]
+
+
+class CatalogImportOut(BaseModel):
+    added: int
+    updated: int
+    skipped: int
+    failed_kinds: list[str]
+
+
 def _require(session: Session, search_id: int) -> JobSavedSearch:
     search = session.get(JobSavedSearch, search_id)
     if search is None:
@@ -147,7 +211,7 @@ def _search_out(search: JobSavedSearch, counts: dict[int, tuple[int, int]]) -> S
 
 
 def _result_out(
-    match: JobSearchMatch, posting: JobPosting, board: JobBoard, company: JobCompany
+    match: Optional[JobSearchMatch], posting: JobPosting, board: JobBoard, company: JobCompany
 ) -> SearchResultOut:
     assert posting.id is not None  # loaded from the DB
     return SearchResultOut(
@@ -174,8 +238,8 @@ def _result_out(
         first_seen=iso_z(posting.first_seen),
         fit_score=posting.fit_score,
         fit_reason=posting.fit_reason,
-        first_matched_at=iso_z(match.first_matched_at),
-        seen_at=iso_z(match.seen_at),
+        first_matched_at=iso_z(match.first_matched_at) if match else None,
+        seen_at=iso_z(match.seen_at) if match else None,
     )
 
 
@@ -200,6 +264,74 @@ def create_search(body: SavedSearchBody) -> SavedSearchOut:
         session.commit()
         rematch_search(session, search)
         return _search_out(search, _counts(session))
+
+
+@router.post("/jobs/searches/preview", response_model=PreviewOut)
+def preview_search(filters: JobSearchFilters) -> PreviewOut:
+    now = utcnow()
+    with db.get_session() as session:
+        matched = []
+        for row in _open_postings(session):
+            try:
+                if posting_matches(_view(*row), filters, now)[0]:
+                    matched.append(row)
+            except Exception as exc:  # noqa: BLE001 - one bad row must not stop the rest
+                _log.warning("previewing a posting failed: %s", type(exc).__name__)
+        # The results page's default order, so the sample is what saving would show first.
+        matched.sort(key=lambda row: (row[0].posted_at or row[0].first_seen, row[0].id), reverse=True)
+        return PreviewOut(
+            items=[_result_out(None, *row) for row in matched[:_PREVIEW_SIZE]], total=len(matched)
+        )
+
+
+@router.get("/jobs/places", response_model=list[PlaceOut])
+def list_places(q: str = Query("", max_length=100)) -> list[PlaceOut]:
+    return [PlaceOut.model_validate(place, from_attributes=True) for place in suggest_places(q, 10)]
+
+
+@router.get("/jobs/skills", response_model=list[SkillOut])
+def list_skills() -> list[SkillOut]:
+    return [SkillOut(**skill) for skill in json.loads(_SKILLS_PATH.read_text(encoding="utf-8"))]
+
+
+@router.get("/jobs/catalog", response_model=CatalogOut)
+def catalog_status() -> CatalogOut:
+    statement = (
+        select(
+            JobBoardCatalog.ats_kind,
+            func.count(),
+            func.count(col(JobBoardCatalog.last_swept_at)),
+            func.count(col(JobBoardCatalog.promoted_board_id)),
+            func.sum(col(JobBoardCatalog.dead)),
+        )
+        .group_by(col(JobBoardCatalog.ats_kind))
+        .order_by(col(JobBoardCatalog.ats_kind))
+    )
+    with db.get_session() as session:
+        kinds = [
+            CatalogKindOut(ats_kind=kind, total=total, swept=swept, promoted=promoted, dead=dead)
+            for kind, total, swept, promoted, dead in session.exec(statement)
+        ]
+        last = session.exec(select(func.max(JobBoardCatalog.last_seen_at))).one()
+        return CatalogOut(kinds=kinds, last_imported_at=iso_z(last))
+
+
+def _run_import():
+    # The session is opened here because it must not cross threads.
+    with db.get_session() as session:
+        return import_catalog(session)
+
+
+@router.post("/jobs/catalog/import", response_model=CatalogImportOut)
+def import_board_catalog() -> CatalogImportOut:
+    future = _import_executor.submit(_run_import)
+    try:
+        summary = future.result(timeout=_IMPORT_TIMEOUT_SECONDS)
+    except concurrent.futures.TimeoutError:
+        raise coded(
+            504, "catalog_import_timeout", "Import is still running; check the catalog later"
+        )
+    return CatalogImportOut.model_validate(summary, from_attributes=True)
 
 
 @router.get("/jobs/searches/{id}", response_model=SavedSearchOut)
