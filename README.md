@@ -708,7 +708,10 @@ Claude calls use `ANTHROPIC_API_KEY` from `.env` (the model id is `SIGNALSLATE_M
 Two settings cap the only two places a run can spend on the Anthropic API: `JOBS_MAX_LLM_RESOLVES_PER_RUN`
 caps how many companies per run may escalate to the resolver ladder's Claude web-research step, and
 `JOBS_MAX_SCORE_PER_RUN` caps how many postings per run Claude scores for fit. Postings that don't
-match your profile's targeting are filtered out before ever reaching the model, at no cost.
+match your profile's targeting are filtered out before ever reaching the model, at no cost. One
+exception: a posting that already matches an enabled saved search skips the target-role check and
+is scored, counting toward the cap. A saved search with a minimum fit score cannot match a posting
+before it is scored, so it gives no such exemption.
 
 ### Apply assist
 

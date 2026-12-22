@@ -271,6 +271,7 @@
             dense
             outlined
             label="Board id / slug"
+            :hint="overrideKind === 'workday' ? 'Three parts: tenant|wdN|site, for example acme|wd5|External' : undefined"
             data-testid="jobs-board-override-board-id"
           />
           <q-banner v-if="overrideError" dense class="bg-negative text-white" data-testid="jobs-board-override-error">
@@ -526,7 +527,7 @@ function openOverride(company: CompanyOut) {
   overrideOpen.value = true
 }
 
-/** Saves the manual board override. Sends only {ats_kind, board_id} per PUT /jobs/boards/{id}
+/** Saves the manual board override. Sends only {ats_kind, board_id} per PUT /jobs/companies/{id}/board
  * (api/routers/jobs.py) — the pasted careers URL field above is a UX aid for the user to read off
  * the kind/slug from, not something the API accepts directly. */
 async function onSaveOverride() {

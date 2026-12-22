@@ -34,6 +34,7 @@ Design decisions:
   a guessed URL, via the private _fingerprint() both public functions share — fingerprint_html()
   is the SCOPE_FILES-mandated public entrypoint over the same logic.
 """
+import logging
 import re
 from dataclasses import dataclass
 from typing import Optional
@@ -51,6 +52,8 @@ _USER_AGENT = "SignalSlate JobsCollector/1.0 (+https://github.com/lasswellt/sign
 # The only ATS kinds whose probe() accepts a bare guessed slug (research doc "Resolution steps").
 # workday needs tenant|wdN|site, bamboohr/recruitee/personio need more than a slug, jsonld has no
 # slug concept (its board_id is a careers-page URL).
+_log = logging.getLogger(__name__)
+
 _SLUG_PROBE_KINDS = ("greenhouse", "lever", "ashby", "workable", "smartrecruiters", "rippling")
 _MAX_SLUG_PROBES = 15
 
@@ -129,9 +132,12 @@ def probe_slugs(company: JobCompany) -> Optional[ResolveResult]:
                 # Transient network/5xx flake (fetch_json "unavailable") — not a verdict on this
                 # slug/kind guess, so keep trying the rest rather than aborting the whole ladder.
                 continue
+            except Exception as exc:  # an odd payload from one system must not lose another's hit
+                _log.warning("slug probe: %s failed: %s", kind, type(exc).__name__)
+                continue
             if info is None:
                 continue
-            named = bool(info.company_name)
+            named = isinstance(info.company_name, str) and bool(info.company_name.strip())
             if named and not _names_loosely_match(info.company_name, company.name):
                 continue
             confidence = (

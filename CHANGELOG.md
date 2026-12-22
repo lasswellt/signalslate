@@ -11,10 +11,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Changed
 - The board resolver asks every system for a guessed slug and keeps the board with the most open jobs, instead of the first that answers
-- Saved-search matches outside the profile's target roles are scored by the model instead of getting 0 from the title filter
+- Postings that already match an enabled saved search are scored by the model even when their title is outside the profile's target roles (not for searches with a minimum fit score, which cannot match before scoring)
 - The search preview counts the 5,000 newest open postings and says when older ones were left out
 - `Retry-After` waits are capped at 60 seconds
-- The skill "Hiring" is now "Talent Acquisition" and no longer matches hiring boilerplate; stored postings keep the old tag until their text changes
+- The skill "Hiring" is now "Talent Acquisition" and no longer matches hiring boilerplate; stored postings keep the old tag until their text changes, so a search on the skill "Talent Acquisition" misses them until then
 
 ### Fixed
 - A failure while matching saved searches no longer marks a polled board as failed
@@ -22,7 +22,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Bare "Singapore", "Hong Kong" and "Luxembourg" locations get coordinates, so radius searches find them
 - Workday's relative dates ("Posted 5 Days Ago") are stored as posting dates
 - The "Internship" employment filter matches boards that say "Intern"
-- The board override dialog offers every supported system, not four
+- The board override dialog changed another company's board whenever company and board ids differed; it now addresses the company (`PUT /jobs/companies/{id}/board`), creates a board when there is none, offers every supported system, and rejects unknown systems, malformed Workday ids and boards another company follows
 
 ## [1.4.0] - 2026-12-22
 ### Added

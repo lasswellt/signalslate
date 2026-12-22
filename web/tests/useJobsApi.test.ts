@@ -31,7 +31,7 @@ describe('useJobsApi', () => {
     [
       'overrideBoard',
       'PUT',
-      '/api/jobs/boards/2',
+      '/api/jobs/companies/2/board',
       (c) => c.overrideBoard(2, { ats_kind: 'greenhouse', board_id: 'acme' }),
     ],
     [

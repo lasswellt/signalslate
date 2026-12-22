@@ -100,7 +100,7 @@ function stubApi() {
         if (result instanceof Error) throw result
         return result
       }
-      const overrideMatch = /^\/api\/jobs\/boards\/(\d+)$/.exec(path)
+      const overrideMatch = /^\/api\/jobs\/companies\/(\d+)\/board$/.exec(path)
       if (method === 'PUT' && overrideMatch) {
         const result = overrideResult()
         if (result instanceof Error) throw result
@@ -317,6 +317,15 @@ describe('seed imports', () => {
 })
 
 describe('board override', () => {
+  it('addresses the override to the company, whatever its board id is', async () => {
+    listCompaniesResult = () => [company({ id: 7, boards: [board({ id: 3 })] })]
+    await mountPanel()
+    await click('override-7')
+    await setInput('jobs-board-override-board-id', 'manual-slug')
+    await click('jobs-board-override-save')
+    expect(calls.filter((call) => call.method === 'PUT').map((call) => call.path)).toEqual(['/api/jobs/companies/7/board'])
+  })
+
   it('sends {ats_kind, board_id} to overrideBoard', async () => {
     await mountPanel()
     await click('override-1')
@@ -332,7 +341,7 @@ describe('board override', () => {
 
     await click('jobs-board-override-save')
 
-    const overrideCalls = calls.filter((call) => call.method === 'PUT' && call.path === '/api/jobs/boards/1')
+    const overrideCalls = calls.filter((call) => call.method === 'PUT' && call.path === '/api/jobs/companies/1/board')
     expect(overrideCalls).toHaveLength(1)
     expect(overrideCalls[0]?.body).toEqual({ ats_kind: 'lever', board_id: 'manual-slug' })
   })

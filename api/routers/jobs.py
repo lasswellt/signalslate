@@ -164,7 +164,9 @@ def _board_out(row: JobBoard) -> BoardOut:
 
 def _company_out(row: JobCompany, session: Any) -> CompanyOut:
     assert row.id is not None  # row came from a select() on the DB, so it always has a primary key
-    boards = session.exec(select(JobBoard).where(JobBoard.company_id == row.id)).all()
+    boards = session.exec(
+        select(JobBoard).where(JobBoard.company_id == row.id).order_by(col(JobBoard.id))
+    ).all()
     return CompanyOut(
         id=row.id,
         name=row.name,
@@ -392,23 +394,63 @@ def rescan_company(id: int) -> CompanyOut:
         return _company_out(company, session)
 
 
+def _check_override(body: BoardOverrideBody) -> tuple[str, str]:
+    """The (kind, board id) to store, or a 422 when the collector could never poll it."""
+    kind, board_id = body.ats_kind.strip().lower(), body.board_id.strip()
+    if kind not in ats.ADAPTER_KINDS:
+        raise coded(422, "unknown_ats_kind", "Not a job board system this collector reads")
+    if not board_id:
+        raise coded(422, "invalid_board_id", "The board id is empty")
+    if kind == "workday" and not all(part.strip() for part in (board_id.split("|") + ["", ""])[:3]):
+        # A bare slug would be stored, polled, and read as a board with no jobs.
+        raise coded(422, "invalid_board_id", "A Workday board id has three parts: tenant|wdN|site")
+    return kind, board_id
+
+
+def _store_override(session: Any, row: JobBoard, body: BoardOverrideBody) -> BoardOut:
+    row.ats_kind, row.board_id = _check_override(body)
+    row.resolved_by = "manual"
+    row.confidence = 1.0
+    row.verified_at = utcnow()
+    session.add(row)
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        raise coded(409, "board_taken", "Another company already follows this board") from None
+    session.refresh(row)
+    return _board_out(row)
+
+
 @router.put("/jobs/boards/{id}", response_model=BoardOut)
 def override_board(id: int, body: BoardOverrideBody) -> BoardOut:
     """Manual override of a resolved board's ats_kind/board_id, always stamped
-    resolved_by="manual", confidence=1.0 and a fresh verified_at."""
+    resolved_by="manual", confidence=1.0 and a fresh verified_at. `id` is a board's id; to set a
+    company's board without knowing it, use PUT /jobs/companies/{id}/board."""
     with db.get_session() as session:
         row = session.get(JobBoard, id)
         if row is None:
             raise coded(404, "board_not_found", "Board not found")
-        row.ats_kind = body.ats_kind
-        row.board_id = body.board_id
-        row.resolved_by = "manual"
-        row.confidence = 1.0
-        row.verified_at = utcnow()
-        session.add(row)
-        session.commit()
-        session.refresh(row)
-        return _board_out(row)
+        return _store_override(session, row, body)
+
+
+@router.put("/jobs/companies/{id}/board", response_model=BoardOut)
+def set_company_board(id: int, body: BoardOverrideBody) -> BoardOut:
+    """Sets the company's job board by hand: its first board is changed, or one is created when it
+    has none. Stamped resolved_by="manual", confidence=1.0."""
+    with db.get_session() as session:
+        if session.get(JobCompany, id) is None:
+            raise coded(404, "company_not_found", "Company not found")
+        row = session.exec(
+            select(JobBoard).where(JobBoard.company_id == id).order_by(col(JobBoard.id))
+        ).first()
+        if row is None:
+            _check_override(body)  # before a row with placeholder values exists
+            row = JobBoard(
+                company_id=id, ats_kind=body.ats_kind, board_id=body.board_id,
+                resolved_by="manual", confidence=1.0,
+            )
+        return _store_override(session, row, body)
 
 
 @router.get("/jobs/postings", response_model=list[PostingOut])

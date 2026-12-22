@@ -194,7 +194,8 @@ def derive_all(
         now: Reference time; defaults to utcnow().
 
     Returns:
-        The companies refreshed and facts written. A company whose postings cannot be summarized
+        The companies refreshed and facts written. With commit_every set, the session is
+        committed after every that many companies, so the write lock is not held for the whole run. A company whose postings cannot be summarized
         is logged, skipped and not counted.
     """
     now = now or utcnow()

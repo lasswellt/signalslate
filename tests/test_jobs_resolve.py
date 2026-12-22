@@ -394,3 +394,16 @@ def test_probe_slugs_prefers_a_board_that_names_the_company_on_a_tie(monkeypatch
         "ashby": BoardInfo(board_id="acme", company_name="Acme", open_jobs=5),
     })
     assert (result.ats_kind, result.confidence) == ("ashby", 0.9)
+
+
+def test_probe_slugs_survives_a_broken_probe(monkeypatch):
+    class Broken:
+        def probe(self, slug):
+            raise KeyError("content")
+
+    monkeypatch.setattr(resolve, "slug_candidates", lambda name, domain: ["acme"])
+    monkeypatch.setattr(resolve, "_SLUG_PROBE_KINDS", ("greenhouse", "smartrecruiters"))
+    good = type("A", (), {"probe": lambda self, slug: BoardInfo(board_id="acme", open_jobs=4)})()
+    monkeypatch.setattr(resolve, "get_adapter", lambda kind: good if kind == "greenhouse" else Broken())
+
+    assert resolve.probe_slugs(_company(name="Acme")).ats_kind == "greenhouse"

@@ -302,8 +302,9 @@ export function useJobsApi() {
     importCompaniesHn: () => request<JobImportOut>(url('/jobs/companies/import-hn'), { method: 'POST' }),
     importCompaniesInbox: () => request<JobImportOut>(url('/jobs/companies/import-inbox'), { method: 'POST' }),
     rescanCompany: (id: number) => request<CompanyOut>(url(`/jobs/companies/${seg(id)}/rescan`), { method: 'POST' }),
-    overrideBoard: (id: number, payload: BoardOverrideBody) =>
-      request<BoardOut>(url(`/jobs/boards/${seg(id)}`), { method: 'PUT', body: payload }),
+    // Takes the company's id, not a board's: the API changes the company's first board or creates one.
+    overrideBoard: (companyId: number, payload: BoardOverrideBody) =>
+      request<BoardOut>(url(`/jobs/companies/${seg(companyId)}/board`), { method: 'PUT', body: payload }),
     // GET /api/jobs/postings
     listPostings: (options: JobPostingPageOptions = {}) =>
       request<PostingOut[]>(url('/jobs/postings'), {
