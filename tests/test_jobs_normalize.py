@@ -75,3 +75,25 @@ def test_parse_salary_hourly_is_annualized():
 ])
 def test_parse_salary_returns_none_when_unsure(text):
     assert parse_salary(text) == ParsedSalary()
+
+
+@pytest.mark.parametrize("text, low, high", [
+    ("$120K – $150K • Offers Bonus", 120000, 150000),
+    ("$120,000 - $150,000 + bonus", 120000, 150000),
+    ("$120,000 - $150,000 plus bonus and equity", 120000, 150000),
+    ("$120,000 - $150,000 per year. Annual bonus eligible.", 120000, 150000),
+    ("$90,000 - $110,000 per year. We raised $5M", 90000, 110000),
+])
+def test_salary_range_followed_by_bonus_text_is_kept(text, low, high):
+    parsed = parse_salary(text)
+    assert (parsed.salary_min, parsed.salary_max) == (low, high)
+
+
+@pytest.mark.parametrize("text", [
+    "$10,000 signing bonus",
+    "$5M in funding",
+    "Compensation: $10,000 signing bonus",
+    "Compensation: $15,000 sign-on bonus",
+])
+def test_signing_bonus_alone_is_still_not_pay(text):
+    assert parse_salary(text) == ParsedSalary()

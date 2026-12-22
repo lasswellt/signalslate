@@ -1,6 +1,9 @@
+import time
+
 import pytest
 
 from pipeline.jobs.geo import haversine_km, parse_location, suggest_places
+from pipeline.jobs.normalize import html_to_text, parse_seniority
 
 
 def _summary(text):
@@ -80,3 +83,19 @@ def test_haversine_known_distance():
     # London to Paris is about 344 km.
     assert haversine_km(51.5074, -0.1278, 48.8566, 2.3522) == pytest.approx(344, abs=2)
     assert haversine_km(10.0, 20.0, 10.0, 20.0) == 0
+
+
+def test_long_title_and_location_are_bounded():
+    def timed(parse, text):
+        started = time.perf_counter()
+        result = parse(text)
+        assert time.perf_counter() - started < 0.5
+        return result
+
+    parse_location("Austin, TX")  # the city index loads once; keep that out of the timings
+    timed(parse_location, "a" + " " * 8000 + "b")
+    many = timed(parse_location, "; ".join(f"Town{i}" for i in range(8000)))
+    assert [p.city for p in many.places[:2]] == ["Town0", "Town1"]
+    timed(parse_seniority, "chief " * 40000)
+    assert len(html_to_text("word " * 40000)) == 100_000
+    assert len(html_to_text("<p>" + "word " * 40000 + "</p>")) == 100_000
