@@ -13,7 +13,9 @@ Design decisions:
 - Greenhouse, Lever and Ashby return [] for a missing board, so an empty listing is confirmed with
   probe() before it counts as a live board with no jobs.
 - One commit per catalog row, before any sleep or fetch, so the SQLite write lock is never held
-  across network calls.
+  across network calls. Matching and parsing also finish before the row's first write.
+- Catalog names are unverified, so a promotion never adds a board to a company the owner follows;
+  it gets its own catalog company, even under the same name. A muted name still blocks promotion.
 """
 import logging
 import math
@@ -21,17 +23,18 @@ import time
 from dataclasses import dataclass
 from typing import Callable, Optional
 
-from sqlmodel import col, select
+from sqlmodel import col, func, select
 
 from pipeline import db
 from pipeline.clock import utcnow
 from pipeline.db import JobBoard, JobBoardCatalog, JobCompany, JobPosting, JobSavedSearch
 from pipeline.jobs import jobs_settings
 from pipeline.jobs.ats import AtsAdapter, RawPosting, get_adapter
-from pipeline.jobs.inventory import _normalize, _parse_posted_at, poll_board
-from pipeline.jobs.search import JobSearchFilters, posting_matches
+from pipeline.jobs.inventory import (
+    _parse_posted_at, normalized_fields, prepare_listing, store_listing, usable_postings,
+)
+from pipeline.jobs.search import JobSearchFilters, _check_terms, posting_matches
 from pipeline.jobs.search_store import _view
-from pipeline.jobs.seeds import add_company
 
 _log = logging.getLogger(__name__)
 
@@ -47,16 +50,6 @@ class SweepSummary:
     failed: int = 0  # rows whose listing or storage failed
     marked_dead: int = 0
     skipped_reason: Optional[str] = None  # why the run did nothing
-
-
-class _Listed:
-    """Hands poll_board() the listing already fetched, so a promotion costs no second request."""
-
-    def __init__(self, postings: list[RawPosting]):
-        self._postings = postings
-
-    def list_postings(self, board_id: str) -> list[RawPosting]:
-        return self._postings
 
 
 def _enabled_filters(session: "db.Session") -> list[JobSearchFilters]:
@@ -96,13 +89,21 @@ def _list_board(adapter: AtsAdapter, slug: str) -> Optional[list[RawPosting]]:
 
 def _matches(row: JobBoardCatalog, raw: RawPosting, searches: list[JobSearchFilters]) -> bool:
     """Whether any search matches this posting, judged without storing it."""
+    # Most postings fail on the title, which needs no parsing.
+    searches = [
+        filters for filters in searches
+        if _check_terms("title", raw.title, filters.title_any, [], filters.title_none) is None
+    ]
+    if not searches:
+        return False
     # Never added to the session: it only carries the parsed columns the matcher reads.
     posting = JobPosting(
         board_id=0, external_id=raw.external_id, title=raw.title, apply_url=raw.url,
         content_hash="", location=raw.location, remote=raw.remote, comp_text=raw.comp_text,
     )
     try:
-        _normalize(posting, raw)
+        for name, value in normalized_fields(raw).items():
+            setattr(posting, name, value)
         posting.posted_at = _parse_posted_at(raw.posted_at)
         posting.employment_type = raw.employment_type
         view = _view(
@@ -118,23 +119,42 @@ def _matches(row: JobBoardCatalog, raw: RawPosting, searches: list[JobSearchFilt
         return False
 
 
+def _stamp_swept(session: "db.Session", row: JobBoardCatalog, postings: list[RawPosting]) -> None:
+    row.fail_count = 0
+    row.open_jobs = len(postings)
+    row.last_swept_at = utcnow()
+    session.add(row)
+
+
 def _promote(
     session: "db.Session", row: JobBoardCatalog, postings: list[RawPosting], summary: SweepSummary
 ) -> None:
-    """Follows a matching board and stores its postings. poll_board() commits; the muted path
-    leaves the commit to the caller."""
+    """Follows a matching board, stores its postings and commits, all in one transaction."""
     board = session.exec(
         select(JobBoard).where(JobBoard.ats_kind == row.ats_kind, JobBoard.board_id == row.slug)
     ).first()
-    # An existing board already has its company; adding one under the catalog's name could duplicate it.
-    company = session.get(JobCompany, board.company_id) if board else None
-    if company is None:
-        company = add_company(session, row.name or row.slug, source="catalog")
-    if company.status == "muted":
+    name = (row.name or "").strip() or row.slug
+    if board is not None:
+        # An existing board already has its company, whatever the catalog calls it.
+        candidates = [session.get(JobCompany, board.company_id)]
+    else:
+        candidates = list(session.exec(
+            select(JobCompany).where(func.lower(JobCompany.name) == name.lower())
+        ))
+    if any(company is not None and company.status == "muted" for company in candidates):
         summary.muted += 1
+        _stamp_swept(session, row, postings)
+        session.commit()
         return
 
+    listing = prepare_listing(session, board, postings)
+
     if board is None:
+        company = next((c for c in candidates if c.source == "catalog"), None)
+        if company is None:
+            company = JobCompany(name=name, source="catalog")
+        company.last_seen = utcnow()
+        session.add(company)
         session.flush()
         board = JobBoard(
             company_id=company.id, ats_kind=row.ats_kind, board_id=row.slug,
@@ -142,9 +162,9 @@ def _promote(
         )
         session.add(board)
         session.flush()
+    _stamp_swept(session, row, postings)
     row.promoted_board_id = board.id
-    session.add(row)
-    poll_board(session, board, lambda _kind: _Listed(postings))
+    store_listing(session, board, listing)
     summary.promoted += 1
 
 
@@ -174,14 +194,13 @@ def _sweep_row(
         _record_failure(session, row, summary)
         return
 
-    row.fail_count = 0
-    row.open_jobs = len(postings)
-    row.last_swept_at = utcnow()
-    session.add(row)
     summary.swept += 1
-    if any(_matches(row, raw, searches) for raw in postings):
+    # Judged first: a change to the row now would be written, and locked, during the parsing.
+    if any(_matches(row, raw, searches) for raw in usable_postings(postings)[0]):
         _promote(session, row, postings, summary)
-    session.commit()
+    else:
+        _stamp_swept(session, row, postings)
+        session.commit()
 
 
 def sweep_catalog(

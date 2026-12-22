@@ -3,6 +3,7 @@ import json
 from datetime import timedelta
 
 import pytest
+from sqlalchemy import event
 from sqlmodel import select
 
 from pipeline import db
@@ -10,6 +11,7 @@ from pipeline.clock import utcnow
 from pipeline.db import (
     JobBoard, JobBoardCatalog, JobCompany, JobPosting, JobSavedSearch, JobSearchMatch,
 )
+from pipeline.jobs import inventory
 from pipeline.jobs.ats import BoardInfo, RawPosting
 from pipeline.jobs.sweep import sweep_catalog
 
@@ -188,3 +190,48 @@ def test_second_sweep_creates_no_duplicates(session):
 
     for model in (JobCompany, JobBoard, JobPosting, JobSearchMatch):
         assert len(_all(session, model)) == 1
+
+
+def test_promotion_does_not_merge_into_followed_company(session):
+    _search(session)
+    followed = _add(session, JobCompany(name="Acme", source="manual"))
+    _row(session, "acme", name="acme")
+    _row(session, "acme-labs", name="Acme")
+
+    summary = _sweep(session, FakeAdapter({"acme": ["Data Engineer"], "acme-labs": ["ML Engineer"]}))
+
+    assert summary.promoted == 2
+    boards = _all(session, JobBoard)
+    assert len(boards) == 2
+    assert followed.id not in {board.company_id for board in boards}
+    # Catalog companies may still share a name among themselves.
+    created = session.exec(select(JobCompany).where(JobCompany.source == "catalog")).one()
+    assert {board.company_id for board in boards} == {created.id}
+
+
+def test_promotion_normalizes_before_first_write(session, monkeypatch):
+    _search(session)
+    _row(session, "acme", name="Acme")
+    events = []
+    real = inventory.html_to_text
+
+    def recording(value):
+        events.append("normalize")
+        return real(value)
+
+    def on_execute(conn, cursor, statement, parameters, context, executemany):
+        if not statement.lstrip().upper().startswith(("SELECT", "PRAGMA")):
+            events.append("write")
+
+    monkeypatch.setattr(inventory, "html_to_text", recording)
+    event.listen(db.engine, "before_cursor_execute", on_execute)
+    try:
+        _sweep(session, FakeAdapter({"acme": ["Designer", "Data Engineer", "Writer"]}))
+    finally:
+        event.remove(db.engine, "before_cursor_execute", on_execute)
+
+    # Once to judge the only title that fits, then once per posting stored.
+    first_write = events.index("write")
+    assert events[:first_write] == ["normalize"] * 4
+    assert "normalize" not in events[first_write:]
+    assert len(_all(session, JobPosting)) == 3
