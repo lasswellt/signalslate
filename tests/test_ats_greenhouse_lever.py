@@ -86,7 +86,7 @@ def test_greenhouse_match_url_no_match_returns_none():
 def test_greenhouse_probe_returns_board_info_on_valid_board(monkeypatch, sleeps):
     route(monkeypatch, sequence(FakeResponse(json_data={"jobs": []})))
     info = greenhouse.adapter.probe("acme")
-    assert info == ats.BoardInfo(board_id="acme", company_name=None, confidence=1.0)
+    assert info == ats.BoardInfo(board_id="acme", company_name=None, confidence=1.0, open_jobs=0)
 
 
 def test_greenhouse_probe_returns_none_on_404(monkeypatch, sleeps):
@@ -200,7 +200,7 @@ def test_lever_match_url_no_match_returns_none():
 def test_lever_probe_returns_board_info_on_valid_board(monkeypatch, sleeps):
     route(monkeypatch, sequence(FakeResponse(json_data=[])))
     info = lever.adapter.probe("acme")
-    assert info == ats.BoardInfo(board_id="acme", company_name=None, confidence=1.0)
+    assert info == ats.BoardInfo(board_id="acme", company_name=None, confidence=1.0, open_jobs=0)
 
 
 def test_lever_probe_returns_none_on_404(monkeypatch, sleeps):

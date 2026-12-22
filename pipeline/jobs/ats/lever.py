@@ -95,7 +95,7 @@ class LeverAdapter:
             return None
         if not isinstance(data, list):
             return None
-        return BoardInfo(board_id=slug, company_name=None, confidence=1.0)
+        return BoardInfo(board_id=slug, company_name=None, confidence=1.0, open_jobs=len(data))
 
     def list_postings(self, board_id: str) -> list[RawPosting]:
         """

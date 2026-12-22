@@ -35,6 +35,10 @@ _URL_PATTERNS = (
 )
 
 
+def _count(jobs: object) -> Optional[int]:
+    return len(jobs) if isinstance(jobs, list) else None
+
+
 class GreenhouseAdapter:
     """AtsAdapter for Greenhouse-hosted job boards."""
 
@@ -85,7 +89,7 @@ class GreenhouseAdapter:
             return None
         if not isinstance(data, dict) or "jobs" not in data:
             return None
-        return BoardInfo(board_id=slug, company_name=None, confidence=1.0)
+        return BoardInfo(board_id=slug, company_name=None, confidence=1.0, open_jobs=_count(data["jobs"]))
 
     def list_postings(self, board_id: str) -> list[RawPosting]:
         """

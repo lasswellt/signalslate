@@ -72,6 +72,9 @@ class BoardInfo:
     board_id: str
     company_name: Optional[str] = None
     confidence: float = 1.0
+    # Open postings the probe saw, when its response lists them: tells a company's real board
+    # from an empty or test board that someone else made under the same slug.
+    open_jobs: Optional[int] = None
 
 
 @dataclass(frozen=True)

@@ -368,13 +368,29 @@ def test_resolve_company_slug_probe_wins_over_html(monkeypatch):
     assert result.resolved_by == "slug_probe"
 
 
-def test_probe_slugs_prefers_a_board_that_names_the_company(monkeypatch):
-    # Someone else's Greenhouse board can sit on the same slug as the company's own Ashby board.
+def _probe_with(monkeypatch, answers):
     monkeypatch.setattr(resolve, "slug_candidates", lambda name, domain: ["acme"])
-    monkeypatch.setattr(resolve, "_SLUG_PROBE_KINDS", ("greenhouse", "ashby"))
-    answers = {"greenhouse": BoardInfo(board_id="acme"), "ashby": BoardInfo(board_id="acme", company_name="Acme")}
-    monkeypatch.setattr(resolve, "get_adapter", lambda kind: type("A", (), {"probe": lambda self, slug: answers[kind]})())
+    monkeypatch.setattr(resolve, "_SLUG_PROBE_KINDS", tuple(answers))
+    monkeypatch.setattr(
+        resolve, "get_adapter", lambda kind: type("A", (), {"probe": lambda self, slug: answers[kind]})()
+    )
+    return resolve.probe_slugs(_company(name="Acme"))
 
-    result = resolve.probe_slugs(_company(name="Acme"))
 
+def test_probe_slugs_picks_the_board_with_the_most_open_jobs(monkeypatch):
+    # A stranger's one-job Greenhouse board and an empty Workable board named alike can sit on
+    # the same slug as the company's own Ashby board.
+    result = _probe_with(monkeypatch, {
+        "greenhouse": BoardInfo(board_id="acme", open_jobs=1),
+        "ashby": BoardInfo(board_id="acme", open_jobs=180),
+        "workable": BoardInfo(board_id="acme", company_name="ACME", open_jobs=0),
+    })
+    assert (result.ats_kind, result.confidence) == ("ashby", 0.7)
+
+
+def test_probe_slugs_prefers_a_board_that_names_the_company_on_a_tie(monkeypatch):
+    result = _probe_with(monkeypatch, {
+        "greenhouse": BoardInfo(board_id="acme", open_jobs=5),
+        "ashby": BoardInfo(board_id="acme", company_name="Acme", open_jobs=5),
+    })
     assert (result.ats_kind, result.confidence) == ("ashby", 0.9)

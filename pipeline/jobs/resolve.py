@@ -100,9 +100,10 @@ def probe_slugs(company: JobCompany) -> Optional[ResolveResult]:
         company: The company to guess slugs for (uses its name and, if set, domain).
 
     Returns:
-        A ResolveResult(resolved_by="slug_probe"): the first hit whose returned company_name
-        loosely matches company.name (confidence 0.9); else, once every kind has been tried for
-        that slug, the first hit that returned no company_name to check (confidence 0.7) — or None once every candidate/kind combination
+        A ResolveResult(resolved_by="slug_probe") for the first slug with a hit. Every kind is
+        tried for that slug and the hit with the most open jobs wins (then one that names the
+        company, then kind order). Confidence is 0.9 when the adapter's returned company_name
+        loosely matches company.name, 0.7 when it returned no company_name to check — or None once every candidate/kind combination
         (capped at _MAX_SLUG_PROBES) has been tried without an accepted hit. A hit whose returned
         company_name does NOT loosely match company.name is rejected (not returned, not counted as
         a miss that stops the search) as a likely false positive.
@@ -111,15 +112,15 @@ def probe_slugs(company: JobCompany) -> Optional[ResolveResult]:
     if not candidates:
         return None
 
-    # A board that names its company settles it. One that does not (Greenhouse, Lever) may belong
-    # to anyone who took the slug first, so it only wins when no other system has the same slug
-    # under the company's own name.
-    fallback: Optional[ResolveResult] = None
+    # The same slug can exist on several systems, and only one of them is the company's: the
+    # others are empty, test or a stranger's boards. Every system is asked before choosing, and
+    # the board with the most open jobs wins; a board that names the company breaks a tie.
     attempts = 0
     for slug in candidates:
-        for kind in _SLUG_PROBE_KINDS:
+        hits: list[tuple[int, bool, int, ResolveResult]] = []
+        for order, kind in enumerate(_SLUG_PROBE_KINDS):
             if attempts >= _MAX_SLUG_PROBES:
-                return fallback
+                break
             attempts += 1
             adapter = get_adapter(kind)
             try:
@@ -130,24 +131,22 @@ def probe_slugs(company: JobCompany) -> Optional[ResolveResult]:
                 continue
             if info is None:
                 continue
-            if info.company_name:
-                if not _names_loosely_match(info.company_name, company.name):
-                    continue
-                return ResolveResult(
-                    ats_kind=kind,
-                    board_id=info.board_id,
-                    resolved_by="slug_probe",
-                    confidence=_SLUG_PROBE_CONFIDENCE_NAME_CONFIRMED,
-                )
-            if fallback is None:
-                fallback = ResolveResult(
-                    ats_kind=kind,
-                    board_id=info.board_id,
-                    resolved_by="slug_probe",
-                    confidence=_SLUG_PROBE_CONFIDENCE_UNCONFIRMED,
-                )
-        if fallback is not None:
-            return fallback
+            named = bool(info.company_name)
+            if named and not _names_loosely_match(info.company_name, company.name):
+                continue
+            confidence = (
+                _SLUG_PROBE_CONFIDENCE_NAME_CONFIRMED if named else _SLUG_PROBE_CONFIDENCE_UNCONFIRMED
+            )
+            result = ResolveResult(
+                ats_kind=kind, board_id=info.board_id, resolved_by="slug_probe", confidence=confidence
+            )
+            # An unknown count ranks with a single job: above an empty board, below a busy one.
+            jobs = 1 if info.open_jobs is None else info.open_jobs
+            hits.append((jobs, named, -order, result))
+        if hits:
+            return max(hits, key=lambda hit: hit[:3])[3]
+        if attempts >= _MAX_SLUG_PROBES:
+            return None
     return None
 
 
