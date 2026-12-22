@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "jobs-search-core",
-  "updated": "2026-12-22T18:02:46Z",
+  "updated": "2026-12-22T18:06:35Z",
   "tasks": [
     {
       "id": "T-001",
@@ -131,11 +131,53 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T18:05:47Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -qE '^class JobSavedSearch\\(SQLModel, table=True\\)' pipeline/db.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:05:45Z"
+          },
+          {
+            "cmd": "grep -qE '^class JobSearchMatch\\(SQLModel, table=True\\)' pipeline/db.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:05:45Z"
+          },
+          {
+            "cmd": "grep -qE '^class JobBoardCatalog\\(SQLModel, table=True\\)' pipeline/db.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:05:45Z"
+          },
+          {
+            "cmd": "for t in test_search_match_is_unique_per_search_and_posting test_catalog_row_is_unique_per_kind_and_slug; do venv/bin/python -m pytest tests/test_jobs_v2_tables.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 940,
+            "tail": ".                                                                        [100%]\n1 passed, 3 deselected in 0.27s\n.                                                                        [100%]\n1 passed, 3 deselected in 0.27s",
+            "recorded_at": "2026-12-22T18:05:46Z"
+          },
+          {
+            "cmd": "venv/bin/python -m pytest tests/test_jobs_v2_tables.py -q",
+            "exit": 0,
+            "duration_ms": 490,
+            "tail": "....                                                                     [100%]\n4 passed in 0.28s",
+            "recorded_at": "2026-12-22T18:05:47Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "JobSavedSearch(name, filters JSON text, enabled, notify, created_at, updated_at, last_run_at); JobSearchMatch(search_id FK, posting_id FK, first_matched_at, seen_at) UNIQUE(search_id, posting_id); JobBoardCatalog(ats_kind, slug, name, dataset, added_at, last_swept_at, open_jobs, fail_count, dead, promoted_board_id) UNIQUE(ats_kind, slug). JobBoardCatalog also has last_seen_at, stamped on every import upsert; its max is the last import time (plan review A-5).",
       "reuse": {
@@ -270,11 +312,53 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T18:06:02Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -qE '^def poll_board\\(' pipeline/jobs/inventory.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:05:56Z"
+          },
+          {
+            "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/inventory.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:05:56Z"
+          },
+          {
+            "cmd": "for t in test_resolve_duplicate_board_does_not_abort_run test_resolve_skips_company_attempted_recently test_resolve_retries_company_after_retry_window test_poll_all_skips_muted_company_boards test_poll_board_upserts_one_board; do venv/bin/python -m pytest tests/test_jobs_inventory.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 4031,
+            "tail": ".                                                                        [100%]\n1 passed, 21 deselected in 0.56s\n.                                                                        [100%]\n1 passed, 21 deselected in 0.53s\n.                                                                        [100%]\n1 passed, 21 deselected in 0.54s\n.                                                                        [100%]\n1 passed, 21 deselected in 0.54s\n.                                                                        [100%]\n1 passed, 21 deselected in 0.55s",
+            "recorded_at": "2026-12-22T18:06:00Z"
+          },
+          {
+            "cmd": "for t in test_cap_skipped_company_is_not_stamped; do venv/bin/python -m pytest tests/test_jobs_inventory.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 835,
+            "tail": ".                                                                        [100%]\n1 passed, 21 deselected in 0.57s",
+            "recorded_at": "2026-12-22T18:06:01Z"
+          },
+          {
+            "cmd": "venv/bin/python -m pytest tests/test_jobs_inventory.py -q",
+            "exit": 0,
+            "duration_ms": 1107,
+            "tail": "......................                                                   [100%]\n22 passed in 0.78s",
+            "recorded_at": "2026-12-22T18:06:02Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Research: Findings, defects to fix first. (1) resolve_pending: a result whose (ats_kind, board_id) already exists must not raise or abort the run; count it skipped; later companies still resolve. (2) each attempt bumps JobCompany.resolve_attempts and resolve_attempted_at; a company attempted within JOBS_RESOLVE_RETRY_DAYS is not retried. (3) poll_all skips boards of muted companies. (4) poll_board(session, board, get_adapter_fn) holds the per-board body and poll_all calls it. Tests (named in verify) in tests/test_jobs_inventory.py: test_resolve_duplicate_board_does_not_abort_run, test_resolve_skips_company_attempted_recently, test_resolve_retries_company_after_retry_window, test_poll_all_skips_muted_company_boards, test_poll_board_upserts_one_board. A company skipped only because the per-run LLM cap was reached is NOT stamped (it must be researched on a later run): test_cap_skipped_company_is_not_stamped."
     },
@@ -415,11 +499,67 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T18:06:35Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "test -s pipeline/jobs/data/cities15000.tsv.gz",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:06:30Z"
+          },
+          {
+            "cmd": "! git check-ignore -q pipeline/jobs/data/cities15000.tsv.gz",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:06:30Z"
+          },
+          {
+            "cmd": "grep -qE '^def parse_location\\(' pipeline/jobs/geo.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:06:30Z"
+          },
+          {
+            "cmd": "grep -qE '^def suggest_places\\(' pipeline/jobs/geo.py",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:06:30Z"
+          },
+          {
+            "cmd": "grep -qE '^def haversine_km\\(' pipeline/jobs/geo.py",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:06:30Z"
+          },
+          {
+            "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/geo.py",
+            "exit": 0,
+            "duration_ms": 7,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:06:30Z"
+          },
+          {
+            "cmd": "for t in test_parse_city_state test_parse_city_country test_parse_multi_location test_parse_remote_with_country test_ambiguous_city_prefers_largest test_unknown_place_has_no_coordinates test_suggest_places_prefix test_haversine_known_distance; do venv/bin/python -m pytest tests/test_jobs_geo.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 4596,
+            "tail": ".                                                                        [100%]\n1 passed, 7 deselected in 0.36s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.34s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.33s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.35s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.36s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.37s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.34s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.25s",
+            "recorded_at": "2026-12-22T18:06:35Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Research: Search taxonomies. Data: download https://download.geonames.org/export/dump/cities15000.zip once, keep columns geonameid, name, asciiname, country code, admin1 code, latitude, longitude, population, gzip to pipeline/jobs/data/cities15000.tsv.gz (CC BY 4.0, attribution goes in README in T-027). parse_location(text) returns a list of places (city, region, country, lat, lon, geoname_id) plus remote/hybrid flags; handles City, ST; City, Country; multi-location strings split on ; | /; Remote - US. Ambiguous names resolve to the highest population. Lazy-loaded once. No network at runtime. Tests (named in verify): test_parse_city_state, test_parse_city_country, test_parse_multi_location, test_parse_remote_with_country, test_ambiguous_city_prefers_largest, test_unknown_place_has_no_coordinates, test_suggest_places_prefix, test_haversine_known_distance.",
       "reuse": {
@@ -463,11 +603,46 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T18:05:50Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "venv/bin/python -c \"import json;d=json.load(open('pipeline/jobs/data/skills.json'));assert len(d)>=150 and all('name' in x and 'aliases' in x for x in d)\"",
+            "exit": 0,
+            "duration_ms": 16,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:05:47Z"
+          },
+          {
+            "cmd": "grep -qE '^def extract_skills\\(' pipeline/jobs/skills.py",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:05:47Z"
+          },
+          {
+            "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/skills.py",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:05:47Z"
+          },
+          {
+            "cmd": "for t in test_extracts_canonical_names_from_aliases test_cpp_csharp_dotnet_nodejs test_short_names_need_context test_extra_skill_is_matched_as_phrase test_no_partial_word_matches; do venv/bin/python -m pytest tests/test_jobs_skills.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 2757,
+            "tail": ".                                                                        [100%]\n1 passed, 4 deselected in 0.40s\n.                                                                        [100%]\n1 passed, 4 deselected in 0.34s\n.                                                                        [100%]\n1 passed, 4 deselected in 0.36s\n.                                                                        [100%]\n1 passed, 4 deselected in 0.34s\n.                                                                        [100%]\n1 passed, 4 deselected in 0.36s",
+            "recorded_at": "2026-12-22T18:05:50Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "skills.json: at least 150 entries {name, aliases[], category} covering languages, frameworks, cloud, data, security, IT operations, leadership and business skills. extract_skills(text, extra=[]) matches on word boundaries, case-insensitive, handles C++, C#, .NET, Node.js, and short names (Go, R) only in list-like or capitalized context; returns canonical names, sorted, deduped. extra lets a saved search name a skill outside the list. Tests (named in verify): test_extracts_canonical_names_from_aliases, test_cpp_csharp_dotnet_nodejs, test_short_names_need_context, test_extra_skill_is_matched_as_phrase, test_no_partial_word_matches.",
       "reuse": {
@@ -1103,7 +1278,7 @@
       "attempts": 0,
       "last_verify": null,
       "origin": "plan",
-      "notes": "GET /jobs/postings gains limit (default 100, max 500) and offset. The total comes from a new GET /jobs/postings/count taking the same filters and returning {total} (a response header would need CORS expose_headers and a different web request helper; plan review F6). Both routes share one filter builder. PostingOut gains posted_at, department, workplace_type, seniority, salary_min, salary_max, salary_currency, city, country, skills. New GET /jobs/postings/{id} returns the same plus description_text. Literal /jobs/postings/count is declared before /jobs/postings/{id}. rescan_company calls inventory.poll_board instead of its own copy (repo review :294). Tests (named in verify) in tests/test_api_jobs.py: test_postings_limit_and_offset, test_postings_count_matches_filters, test_posting_detail_includes_description_text, test_posting_detail_unknown_id_is_404, test_posting_out_includes_parsed_fields, test_rescan_uses_poll_board."
+      "notes": "GET /jobs/postings gains limit (default 100, max 500) and offset. The total comes from a new GET /jobs/postings/count taking the same filters and returning {total} (a response header would need CORS expose_headers and a different web request helper; plan review F6). Both routes share one filter builder. PostingOut gains posted_at, department, workplace_type, seniority, salary_min, salary_max, salary_currency, city, country, skills. New GET /jobs/postings/{id} returns the same plus description_text. Literal /jobs/postings/count is declared before /jobs/postings/{id}. rescan_company calls inventory.poll_board instead of its own copy (repo review :294). Tests (named in verify) in tests/test_api_jobs.py: test_postings_limit_and_offset, test_postings_count_matches_filters, test_posting_detail_includes_description_text, test_posting_detail_unknown_id_is_404, test_posting_out_includes_parsed_fields, test_rescan_uses_poll_board. Rescan must not raise on a board another company already holds: guard the JobBoard insert against a duplicate (ats_kind, board_id) the way resolve_pending now does, and report it as a normal response."
     },
     {
       "id": "T-020",
