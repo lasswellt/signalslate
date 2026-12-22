@@ -215,5 +215,7 @@ def set_profile_match(id: CompanyId, body: ProfileMatchBody) -> CompanyProfileOu
         company.profile_match = "manual" if body.wikidata_id else "none"
         apply_profile(session, company)
         session.commit()
+        # Saved searches follow the correction now; the refresh below can take a while.
+        rematch_all(session)
         _refresh_and_rematch(session, company)
         return _profile_out(session, company)

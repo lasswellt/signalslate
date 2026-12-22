@@ -128,6 +128,15 @@ def _squash(value: str) -> str:
     return re.sub(r"[\W_]+", "", value.casefold())
 
 
+# Boards name the same employment type differently (Ashby says "Intern", others "Internship").
+_EMPLOYMENT_ALIASES = {"intern": "internship", "temp": "temporary", "contractor": "contract"}
+
+
+def _employment_key(value: str) -> str:
+    key = _squash(value)
+    return _EMPLOYMENT_ALIASES.get(key, key)
+
+
 def _has_term(text: str, term: str) -> bool:
     """A quoted term must appear as a contiguous phrase; otherwise every word of it must appear
     somewhere, on word boundaries. A blank term matches nothing."""
@@ -346,8 +355,8 @@ def posting_matches(
         if posted and _naive_utc(posted) < cutoff:
             return False, "posted_within_days"
 
-    wanted_types = {_squash(kind) for kind in _terms(filters.employment_types)}
-    if wanted_types and view.employment_type and _squash(view.employment_type) not in wanted_types:
+    wanted_types = {_employment_key(kind) for kind in _terms(filters.employment_types)}
+    if wanted_types and view.employment_type and _employment_key(view.employment_type) not in wanted_types:
         return False, "employment_types"
 
     if view.company_name:

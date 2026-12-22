@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Callable, Optional
 
+from sqlalchemy import update
 from sqlmodel import Session, col, or_, select
 
 from pipeline.clock import utcnow
@@ -27,6 +28,8 @@ _log = logging.getLogger(__name__)
 _BAD_BODY = (AttributeError, IndexError, KeyError, OverflowError, TypeError, ValueError)
 
 _FAILED_LOOKUP = wikidata.EntityLookup("failed")
+# Companies whose posting stats are written per transaction.
+_DERIVE_BATCH = 100
 
 
 @dataclass
@@ -128,6 +131,23 @@ def _refresh(
     if "hn" in sources:
         stories = _answer("hn", lambda: news.fetch_news(company.domain, fetch_fn=fetch_fn))
         result.failed = result.failed or stories is None
+
+    # The owner may have corrected the match while the requests ran. Take the write lock with a
+    # no-op update, then re-read: from here to the commit nobody else can change the row, and an
+    # answer that was asked about the old match is dropped instead of undoing the correction.
+    asked_about = (company.wikidata_id, company.profile_match)
+    session.execute(
+        update(JobCompany)
+        .where(col(JobCompany.id) == company.id)
+        .values(last_seen=col(JobCompany.last_seen))
+    )
+    session.refresh(company)
+    if (company.wikidata_id, company.profile_match) != asked_about:
+        lookup, found = None, None
+    if company.profile_match == "none":
+        # The owner said this company has no entity: nothing from Wikidata may remain, whatever
+        # an earlier run left behind.
+        replace_source(session, company.id, "wikidata", [], now=now)
 
     if lookup is not None:
         result.facts_written += _store_wikidata(session, company, lookup, found, now)
@@ -244,7 +264,7 @@ def refresh_profiles(
     """
     settings = jobs_settings()
     now = now or utcnow()
-    summary = ProfileRefreshSummary(derived_companies=derived.derive_all(session, now=now).companies)
+    summary = ProfileRefreshSummary(derived_companies=derived.derive_all(session, now=now, commit_every=_DERIVE_BATCH).companies)
     session.commit()
 
     budget = settings.profile_companies_per_run if limit is None else limit

@@ -214,6 +214,14 @@ describe('JobSearchFilterForm', () => {
     expect(updates.at(-1)).toMatchObject({ headcount_min: 20, headcount_max: 50 })
   })
 
+  it('keeps an inverted headcount range on screen while another filter changes', async () => {
+    const { mounted } = await mountForm(filters({ headcount_min: 100 }))
+    await type(mounted, 'filter-headcount-max', '50')
+    await mounted.setProps({ modelValue: filters({ headcount_min: 100, yc_only: true }) })
+    await flushPromises()
+    expect(mounted.find('[data-testid="filter-headcount-error"]').exists()).toBe(true)
+  })
+
   it('round-trips the company toggles', async () => {
     const { mounted, updates } = await mountForm()
     await mounted.find('[data-testid="filter-yc"]').trigger('click')

@@ -156,7 +156,9 @@ def _trend(session: Session, company_id: int, monday: datetime, current: int) ->
     })
 
 
-def derive_all(session: Session, now: Optional[datetime] = None) -> DerivedSummary:
+def derive_all(
+    session: Session, now: Optional[datetime] = None, commit_every: Optional[int] = None
+) -> DerivedSummary:
     """
     Rewrites every unmuted company's posting-derived facts and this week's open-job snapshot.
 
@@ -211,4 +213,8 @@ def derive_all(session: Session, now: Optional[datetime] = None) -> DerivedSumma
             facts.append(trend)
         summary.facts_written += replace_source(session, company_id, _SOURCE, facts, now=now)
         summary.companies += 1
+        if commit_every and summary.companies % commit_every == 0:
+            # Releases SQLite's write lock: thousands of companies in one transaction would keep
+            # every other writer waiting past its busy timeout.
+            session.commit()
     return summary

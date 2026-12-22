@@ -402,3 +402,72 @@ def test_scheduled_run_refreshes_profiles_before_rematch(monkeypatch):
     scheduler._run_jobs_scheduled()
 
     assert calls[-3:] == ["score_new", "refresh_profiles", "rematch_all"]
+
+
+class _CorrectsDuring:
+    """A fetch function that lets the owner correct the match while the entity request is out."""
+
+    def __init__(self, web, company_id, wikidata_id, profile_match):
+        self.web, self.company_id = web, company_id
+        self.correction = (wikidata_id, profile_match)
+        self.done = False
+
+    def __call__(self, url, params=None):
+        if not self.done and (params or {}).get("action") == "wbgetentities":
+            self.done = True
+            with db.get_session() as other:
+                row = other.get(JobCompany, self.company_id)
+                row.wikidata_id, row.profile_match = self.correction
+                for fact in other.exec(select(JobCompanyFact).where(
+                    JobCompanyFact.company_id == self.company_id, JobCompanyFact.source == "wikidata"
+                )):
+                    other.delete(fact)
+                apply_profile(other, row)
+                other.add(row)
+                other.commit()
+        return self.web(url, params)
+
+
+def test_match_removed_during_a_refresh_stays_removed(session, web):
+    company = _add(session, "Acme", wikidata_id="Q1", profile_match="name")
+    _add_fact(session, company, "hq", "Dublin", "wikidata")
+    web.names = {"Acme": "Q1"}
+    web.entities = {"Q1": _entity("Some other Acme")}
+
+    refresh_profiles(
+        session, fetch_fn=_CorrectsDuring(web, company.id, None, "none"),
+        now=NOW, sleep_fn=lambda seconds: None,
+    )
+    session.refresh(company)
+    assert (company.wikidata_id, company.profile_match, company.hq) == (None, "none", None)
+    assert _facts(session, company, "wikidata") == {}
+
+    # Later runs leave it removed too.
+    _run(session, web, now=NOW + timedelta(days=30))
+    session.refresh(company)
+    assert (company.profile_match, company.description) == ("none", None)
+
+
+def test_manual_entity_set_during_a_first_lookup_is_kept(session, web):
+    company = _add(session, "Acme")
+    web.names = {"Acme": "Q2"}
+    web.entities = {"Q2": _entity("The wrong Acme"), "Q1": _entity("The right Acme")}
+
+    refresh_profiles(
+        session, fetch_fn=_CorrectsDuring(web, company.id, "Q1", "manual"),
+        now=NOW, sleep_fn=lambda seconds: None,
+    )
+    session.refresh(company)
+    assert (company.wikidata_id, company.profile_match) == ("Q1", "manual")
+    assert company.description != "The wrong Acme"
+
+
+def test_leftover_facts_of_a_removed_match_are_cleared_on_the_next_refresh(session, web):
+    company = _add(session, "Acme", domain="acme.com", profile_match="none")
+    _add_fact(session, company, "hq", "Dublin", "wikidata")
+
+    _run(session, web)
+
+    session.refresh(company)
+    assert company.hq is None
+    assert _facts(session, company, "wikidata") == {}

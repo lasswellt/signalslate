@@ -119,3 +119,14 @@ def test_unpromoted_board_follows_unknown_rule():
     assert _match(filters) == (True, "")
     assert not _match({**filters, "include_unknown_company": False})[0]
     assert _match({"yc_only": True, "include_unknown_company": True}) == (False, "yc_only")
+
+
+def test_internship_filter_matches_boards_that_say_intern():
+    from datetime import datetime
+
+    from pipeline.jobs.search import JobSearchFilters, PostingView, posting_matches
+
+    wanted = JobSearchFilters(employment_types=["Internship"])
+    now = datetime(2026, 12, 22)
+    assert posting_matches(PostingView(title="Engineer", employment_type="Intern"), wanted, now)[0]
+    assert not posting_matches(PostingView(title="Engineer", employment_type="FullTime"), wanted, now)[0]

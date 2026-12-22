@@ -504,8 +504,10 @@ type HeadcountKey = 'headcount_min' | 'headcount_max'
 // is kept on screen with an error and reaches the filters once either side is fixed.
 const headcount = reactive<Record<HeadcountKey, string | number | null>>({ headcount_min: null, headcount_max: null })
 
+// Two getters, not one returning a fresh array: that would fire on every filter edit and wipe a
+// range the owner is still correcting.
 watch(
-  () => [props.modelValue.headcount_min, props.modelValue.headcount_max] as const,
+  [() => props.modelValue.headcount_min, () => props.modelValue.headcount_max],
   ([min, max]) => Object.assign(headcount, { headcount_min: min, headcount_max: max }),
   { immediate: true },
 )

@@ -181,3 +181,27 @@ def test_salary_range_ignores_extremes_once_there_are_ten_postings():
     # Too few postings to call anything an outlier: the plain minimum and maximum stand.
     few = derived._salary_range(rows[:3] + [row(10_000, 12_000)])
     assert (few["min"], few["max"]) == (10_000, 152_000)
+
+
+def test_commit_every_releases_the_write_lock_between_batches(monkeypatch):
+    from pipeline import db
+    from pipeline.db import JobBoard, JobCompany, JobPosting
+    from pipeline.jobs.company import derived
+
+    with db.get_session() as session:
+        for n in range(5):
+            company = JobCompany(name=f"Co {n}", source="manual")
+            session.add(company)
+            session.commit()
+            board = JobBoard(company_id=company.id, ats_kind="greenhouse", board_id=f"co{n}",
+                             resolved_by="manual", confidence=1.0)
+            session.add(board)
+            session.commit()
+            session.add(JobPosting(board_id=board.id, external_id="1", title="Engineer",
+                                   apply_url="https://co.example/1", content_hash="h"))
+            session.commit()
+        commits = []
+        real = session.commit
+        monkeypatch.setattr(session, "commit", lambda: (commits.append(1), real())[1])
+        assert derived.derive_all(session, commit_every=2).companies == 5
+        assert len(commits) == 2
