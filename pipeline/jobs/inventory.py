@@ -13,6 +13,12 @@ Design decisions (docs/_research/2026-09-21_jobs-collector.md §Dedup / change d
   once the cap is hit, a company whose resolve_fn also misses is simply left unresolved for a
   future run (no error, no row), matching the Risks table's "LLM cost creep... per-run cap,
   following triage batch sizing" mitigation.
+- Every finished attempt (hit, miss or failure) is stamped on the JobCompany, and a stamped company
+  is left alone for jobs_settings().resolve_retry_days, so companies with no findable board do not
+  use up the LLM cap on every run. A cap-skipped company is not stamped: it was never researched.
+- Two companies can land on the same (ats_kind, board_id); the UNIQUE constraint rejects the second
+  insert, which is counted as skipped. Relying on the constraint rather than a lookup first also
+  covers a board inserted concurrently by the API.
 - Mirrors pipeline/domains/inventory.py's per-item error isolation: one company's resolve_fn/
   research_fn raising an unexpected exception is caught, logged by exception CLASS only (never the
   message — same pipeline/redact.py reasoning: a resolver/LLM error can echo request/response
@@ -20,7 +26,7 @@ Design decisions (docs/_research/2026-09-21_jobs-collector.md §Dedup / change d
 - poll_all() processes every JobBoard row in a single, plain sequential loop — "serial per host"
   per the Risks table ("Rate limiting / IP blocks from aggressive polling... Daily cadence, serial
   per host") is satisfied by never polling two boards concurrently; no threading/async is needed
-  at this volume (one run a day).
+  at this volume (one run a day). Boards of muted companies are not polled.
 - A board's list_postings() raising (fetch_json's RuntimeError "unavailable" contract, per
   greenhouse.py/etc.) sets JobBoard.last_error and moves on: this board's JobPosting rows are left
   completely untouched this cycle, so a transient network/5xx flake never counts toward
@@ -34,7 +40,7 @@ Design decisions (docs/_research/2026-09-21_jobs-collector.md §Dedup / change d
 - Both functions take an open session from the caller (this module has no request/CLI entrypoint of
   its own yet, matching pipeline/jobs/seeds.py's convention) but, per the task's transaction
   discipline note, commit it themselves rather than leaving that to the caller: once per company in
-  resolve_pending() and once per board in poll_all(), mirroring pipeline/domains/inventory.py's
+  resolve_pending() and once per board in poll_board(), mirroring pipeline/domains/inventory.py's
   _sync_one() (one commit per connection, covering every row touched for that connection, not
   per-row) — a later company/board's failure can't discard an earlier one's already-flushed change.
 - resolve_fn/research_fn/get_adapter_fn are injectable keyword args, matching sync_all's
@@ -43,9 +49,11 @@ Design decisions (docs/_research/2026-09-21_jobs-collector.md §Dedup / change d
 """
 import logging
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Callable, Optional
 
-from sqlmodel import select
+from sqlalchemy.exc import IntegrityError
+from sqlmodel import col, select
 
 from pipeline import db
 from pipeline.clock import utcnow
@@ -62,14 +70,14 @@ _log = logging.getLogger(__name__)
 class ResolveSummary:
     """resolve_pending()'s outcome: how many pending companies landed in each bucket."""
     resolved: int = 0  # a JobBoard row was inserted (resolve_fn or research_fn hit)
-    skipped: int = 0  # every step missed, or the per-run LLM cap was already reached
+    skipped: int = 0  # every step missed, the LLM cap was reached, or the board already exists
     llm_used: int = 0  # research_fn was actually invoked (hit or miss)
     failed: int = 0  # resolve_fn/research_fn raised an unexpected exception
 
 
 @dataclass
 class PollSummary:
-    """poll_all()'s outcome: how every board and its postings fared this run."""
+    """How boards and their postings fared: one board (poll_board) or a whole run (poll_all)."""
     boards_polled: int = 0
     boards_failed: int = 0
     postings_upserted: int = 0
@@ -78,10 +86,24 @@ class PollSummary:
 
 
 def _pending_companies(session: "db.Session") -> list[JobCompany]:
-    """Active JobCompany rows with no existing JobBoard row at all."""
+    """Active JobCompany rows with no JobBoard row and no attempt inside the retry window."""
+    retry_cutoff = utcnow() - timedelta(days=jobs_settings().resolve_retry_days)
     resolved_ids = set(session.exec(select(JobBoard.company_id)).all())
     companies = session.exec(select(JobCompany).where(JobCompany.status == "active")).all()
-    return [company for company in companies if company.id not in resolved_ids]
+    return [
+        company for company in companies
+        if company.id not in resolved_ids
+        and (company.resolve_attempted_at is None or company.resolve_attempted_at <= retry_cutoff)
+    ]
+
+
+def _stamp_attempt(session: "db.Session", company: JobCompany) -> None:
+    """Records a finished resolve attempt, committed on its own so a rejected board insert
+    cannot roll it back."""
+    company.resolve_attempts += 1
+    company.resolve_attempted_at = utcnow()
+    session.add(company)
+    session.commit()
 
 
 def resolve_pending(
@@ -91,10 +113,10 @@ def resolve_pending(
     research_fn: Callable[[str, Optional[str]], tuple[Optional[ResolveResult], str]] = research_company,
 ) -> ResolveSummary:
     """
-    Resolves a JobBoard for every active, not-yet-resolved JobCompany.
+    Resolves a JobBoard for every active, not-yet-resolved JobCompany that is due for an attempt.
 
     Args:
-        session: An open SQLModel Session; committed once per company processed.
+        session: An open SQLModel Session; committed per company processed.
         resolve_fn: pipeline.jobs.resolve.resolve_company-shaped callable (the free, deterministic
             ladder), tried first for every pending company. Tests inject a fake.
         research_fn: pipeline.jobs.research.research_company-shaped callable (the paid LLM step),
@@ -103,8 +125,8 @@ def resolve_pending(
 
     Returns:
         ResolveSummary counting how many pending companies were resolved, skipped (no hit, or the
-        LLM cap was already reached), had research_fn actually invoked, or failed with an
-        unexpected exception.
+        LLM cap was already reached, or the board already exists), had research_fn actually
+        invoked, or failed with an unexpected exception.
     """
     settings = jobs_settings()
     summary = ResolveSummary()
@@ -123,8 +145,10 @@ def resolve_pending(
         except Exception as exc:  # one company's resolver failure must never stop the others
             _log.warning("jobs resolve_pending: company %s failed: %s", company.id, type(exc).__name__)
             summary.failed += 1
+            _stamp_attempt(session, company)
             continue
 
+        _stamp_attempt(session, company)
         if result is None:
             summary.skipped += 1
             continue
@@ -140,7 +164,13 @@ def resolve_pending(
                 verified_at=utcnow(),
             )
         )
-        session.commit()
+        try:
+            session.commit()
+        except IntegrityError as exc:
+            session.rollback()
+            _log.warning("jobs resolve_pending: company %s board rejected: %s", company.id, type(exc).__name__)
+            summary.skipped += 1
+            continue
         summary.resolved += 1
 
     return summary
@@ -206,48 +236,72 @@ def _upsert_postings(
     return upserted, closed, reopened
 
 
-def poll_all(
-    session: "db.Session", *, get_adapter_fn: Callable[[str], AtsAdapter] = get_adapter
+def poll_board(
+    session: "db.Session", board: JobBoard, get_adapter_fn: Callable[[str], AtsAdapter] = get_adapter
 ) -> PollSummary:
     """
-    Polls every resolved JobBoard for its current postings, upserting JobPosting rows.
+    Polls one JobBoard for its current postings, upserting JobPosting rows.
 
     Args:
-        session: An open SQLModel Session; committed once per board processed.
+        session: An open SQLModel Session; committed before returning.
+        board: A persisted JobBoard row belonging to session.
         get_adapter_fn: pipeline.jobs.ats.get_adapter-shaped callable. Tests inject a fake adapter
             factory instead of a real ATS/network call.
 
     Returns:
-        PollSummary counting boards polled/failed and postings upserted/closed/reopened across
-        every board. A board whose adapter raises (an "unavailable" transient flake, per each
-        adapter's own contract) is recorded via JobBoard.last_error and skipped for this cycle —
-        its JobPosting rows are left completely untouched, never counted toward missed_polls.
+        PollSummary for this board alone. A board whose adapter raises (an "unavailable" transient
+        flake, per each adapter's own contract) is recorded via JobBoard.last_error and reported as
+        failed; its JobPosting rows are left completely untouched, never counted toward
+        missed_polls.
     """
-    summary = PollSummary()
-
-    for board in session.exec(select(JobBoard)).all():
-        try:
-            adapter = get_adapter_fn(board.ats_kind)
-            raw_postings = adapter.list_postings(board.board_id)
-        except Exception as exc:  # one board's adapter failure must never stop the others
-            _log.warning("jobs poll_all: board %s failed: %s", board.id, type(exc).__name__)
-            board.last_error = type(exc).__name__
-            session.add(board)
-            session.commit()
-            summary.boards_failed += 1
-            continue
-
-        now = utcnow()
-        upserted, closed, reopened = _upsert_postings(session, board, raw_postings, now)
-
-        board.last_error = None
-        board.last_polled_at = now
+    try:
+        adapter = get_adapter_fn(board.ats_kind)
+        raw_postings = adapter.list_postings(board.board_id)
+    except Exception as exc:  # one board's adapter failure must never stop the others
+        _log.warning("jobs poll_board: board %s failed: %s", board.id, type(exc).__name__)
+        board.last_error = type(exc).__name__
         session.add(board)
         session.commit()
+        return PollSummary(boards_failed=1)
 
-        summary.boards_polled += 1
-        summary.postings_upserted += upserted
-        summary.postings_closed += closed
-        summary.postings_reopened += reopened
+    now = utcnow()
+    upserted, closed, reopened = _upsert_postings(session, board, raw_postings, now)
+
+    board.last_error = None
+    board.last_polled_at = now
+    session.add(board)
+    session.commit()
+
+    return PollSummary(
+        boards_polled=1,
+        postings_upserted=upserted,
+        postings_closed=closed,
+        postings_reopened=reopened,
+    )
+
+
+def poll_all(
+    session: "db.Session", *, get_adapter_fn: Callable[[str], AtsAdapter] = get_adapter
+) -> PollSummary:
+    """
+    Polls every resolved JobBoard whose company is not muted.
+
+    Args:
+        session: An open SQLModel Session; committed once per board processed.
+        get_adapter_fn: pipeline.jobs.ats.get_adapter-shaped callable, passed to poll_board().
+
+    Returns:
+        PollSummary totaling poll_board()'s outcome across every polled board.
+    """
+    summary = PollSummary()
+    muted_ids = select(JobCompany.id).where(JobCompany.status == "muted")
+
+    for board in session.exec(select(JobBoard).where(col(JobBoard.company_id).not_in(muted_ids))).all():
+        outcome = poll_board(session, board, get_adapter_fn)
+        summary.boards_polled += outcome.boards_polled
+        summary.boards_failed += outcome.boards_failed
+        summary.postings_upserted += outcome.postings_upserted
+        summary.postings_closed += outcome.postings_closed
+        summary.postings_reopened += outcome.postings_reopened
 
     return summary
