@@ -29,3 +29,8 @@ Ruling: plan-review LGTM; 6 held-out checks; advisories H-01..H-05 folded into T
 ## 2026-12-22T19:43:19Z build T-009 start (attempt 1)
 ## 2026-12-22T19:46:24Z verify T-009 ok=true
 ## 2026-12-22T19:46:25Z build wave 5 1/1 done
+## 2026-12-22T19:46:32Z build T-010 start (attempt 1)
+## 2026-12-22T19:46:32Z build T-013 start (attempt 1)
+## 2026-12-22T19:48:10Z verify T-013 ok=true
+## 2026-12-22T19:48:33Z verify T-010 ok=true
+## 2026-12-22T19:48:33Z build wave 6 2/2 done

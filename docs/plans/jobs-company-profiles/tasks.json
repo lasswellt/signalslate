@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "jobs-company-profiles",
-  "updated": "2026-12-22T19:46:24Z",
+  "updated": "2026-12-22T19:48:33Z",
   "tasks": [
     {
       "id": "T-001",
@@ -903,11 +903,88 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T19:48:33Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "cd web && npx vitest run tests/useJobCompanyApi.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 3362,
+            "tail": "\n RUN  v5.0.1 /home/lasswellt/Projects/signalslate/web\n\nstdout | tests/useJobCompanyApi.test.ts\n<Suspense> is an experimental feature and its API will likely change.\n\n····\n\n Test Files  1 passed (1)\n      Tests  4 passed (4)\n   Start at  14:48:23\n   Duration  2.09s (tests 86%, environment 10%, transform 2%, setup 2%)",
+            "recorded_at": "2026-12-22T19:48:25Z"
+          },
+          {
+            "cmd": "cd web && npx vitest run tests/JobCompanyProfileDialog.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 3424,
+            "tail": "\n RUN  v5.0.1 /home/lasswellt/Projects/signalslate/web\n\nstdout | tests/JobCompanyProfileDialog.test.ts\n<Suspense> is an experimental feature and its API will likely change.\n\n········\n\n Test Files  1 passed (1)\n      Tests  8 passed (8)\n   Start at  14:48:27\n   Duration  2.18s (transform 42%, tests 40%, environment 10%, import 8%, setup 2%)",
+            "recorded_at": "2026-12-22T19:48:29Z"
+          },
+          {
+            "cmd": "grep -q 'profile/match' web/composables/useJobCompanyApi.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:48:29Z"
+          },
+          {
+            "cmd": "grep -q 'data-testid=\"company-not-this\"' web/components/JobCompanyProfileDialog.vue",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:48:29Z"
+          },
+          {
+            "cmd": "test -f web/components/JobCompanyProfileDialog.vue && ! grep -n 'v-html' web/components/JobCompanyProfileDialog.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:48:29Z"
+          },
+          {
+            "cmd": "cd web && npx nuxt typecheck",
+            "exit": 0,
+            "duration_ms": 4490,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:48:33Z"
+          },
+          {
+            "cmd": "grep -q 'shows the name-match warning' web/tests/JobCompanyProfileDialog.test.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:48:33Z"
+          },
+          {
+            "cmd": "grep -q 'removes the match' web/tests/JobCompanyProfileDialog.test.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:48:33Z"
+          },
+          {
+            "cmd": "grep -q 'renders only http links' web/tests/JobCompanyProfileDialog.test.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:48:33Z"
+          },
+          {
+            "cmd": "grep -q 'sets a wikidata id' web/tests/JobCompanyProfileDialog.test.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:48:33Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "useJobCompanyApi.ts: types JobCompanyProfile, JobCompanyProfileField, JobCompanyNewsItem, JobCompanyStatPoint (unique names, Job-prefixed); functions getCompanyProfile(id), refreshCompanyProfile(id), setCompanyMatch(id, wikidataId | null). Use the shared request helper in web/utils/api exactly as useJobSearchApi.ts does (mutations send the write header through it).\nJobCompanyProfileDialog.vue (props: companyId: number | null, modelValue: boolean; emits update:modelValue, changed): loads on open; loading, error (with retry) and empty ('No profile data yet. Refresh to look this company up.') states.\nSections: header (name, domain link, description); Facts list (Industry, Headquarters, Founded, Employees with the as-of year, Public (ticker, exchange), YC batch and stage), each row showing its source label ('Wikidata', 'YC directory', 'From postings') as a small caption and linking source_url; when a field has alternatives show them in a tooltip or expandable caption; Hiring (open jobs, trend delta vs previous_week, remote policy, pay range, share of postings older than 90 days), Top skills as chips, Locations, Departments; News list (title links to url, 'discussion' links to discussion_url, date, points).\nMatch notice: when match.method is 'name' show a warning banner 'Matched by name only. Check that this is the right company.' with button data-testid=\"company-not-this\" calling setCompanyMatch(id, null); always offer a small form (input data-testid=\"company-wikidata-id\", button data-testid=\"company-set-match\") to set a Wikidata id (client-side pattern Q + digits). Refresh button data-testid=\"company-refresh\" with a busy state.\nEvery external link: target _blank, rel 'noopener noreferrer', rendered only when the URL starts with http:// or https://. Text is rendered as text, never v-html. Footer attribution: 'Company facts from Wikidata (CC0) and the Y Combinator directory (yc-oss). News from Hacker News.' Follow web/DESIGN.md and reuse web/components/ui shells. Tests mount with the project's existing Quasar test setup (copy web/tests/JobDetailDialog.test.ts).\n\nREVISION (plan review round 1; where this conflicts with the text above, this wins):\n- Verify now uses the typecheck exit code. Test titles that must exist (checked by grep): 'shows the name-match warning', 'removes the match', 'sets a wikidata id', 'renders only http links'.\n\nREVISION 2 (plan review round 2; wins over everything above):\n- 'sets a wikidata id' is now grep-checked too.\n\nREVISION 3 (plan review round 3; wins over everything above):\n- 'Refreshed' shows the profile body's refreshed_at (newest fact time); when null show 'Not looked up yet'.",
       "reuse": {
@@ -1076,11 +1153,32 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T19:48:10Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "for t in test_refresh_then_filter_then_profile_api test_wrong_name_match_can_be_removed_and_filter_stops_matching test_all_sources_down_leaves_derived_stats_and_no_crash test_outage_after_success_keeps_the_profile; do venv/bin/python -m pytest tests/test_jobs_company_e2e.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 2936,
+            "tail": "ings.html\n1 passed, 3 deselected, 1 warning in 0.49s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 3 deselected, 1 warning in 0.45s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 3 deselected, 1 warning in 0.40s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 3 deselected, 1 warning in 0.43s",
+            "recorded_at": "2026-12-22T19:48:10Z"
+          },
+          {
+            "cmd": "grep -q 'refresh_profiles' tests/test_jobs_company_e2e.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:48:10Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "role test, test file only (--test-only-ok: the product is the test). No network: one fake fetch function routes by URL (query.wikidata.org/sparql, wikidata.org/w/api.php by its action param, yc-oss all.json, hn.algolia.com) and serves tests/fixtures/jobs_company/wikidata_entity.json plus small inline bodies; any other URL fails the test.\nScenario 1: one active company with a domain and a board with 6 open postings (mixed workplace, salaries, skills) -> refresh_profiles -> JobCompany.industry/hq/headcount/founded_year set, derived facts present, news stored; a saved search with industries_any matching the industry and headcount_min below the value matches after search_store.rematch_all, and a search with a non-matching industry and include_unknown_company false does not; GET /api/jobs/companies/{id}/profile returns each field with its source.\nScenario 2: a company without a domain matched by name -> PUT profile/match with null -> wikidata facts and columns cleared, the industry search no longer matches after rematch_all.\nScenario 3: fetch function that returns (None, 'error', 'boom') for everything -> summary counts no refreshed facts from network sources, derived facts exist, nothing raises, profile_refreshed_at is stamped.\n\nREVISION (plan review round 1; where this conflicts with the text above, this wins):\n- The route already rematches after a match change, so scenario 2 asserts the search stops matching right after the PUT, with no explicit rematch_all call.\n- Scenario 3 gains a second half: refresh successfully first, then run again (after moving the stamp back) with every request failing: wikidata_id, profile_match, the wikidata facts and the company columns are all unchanged.\n- No YC name matching exists; the YC fixture row matches by website host.\n\nREVISION 3 (plan review round 3; wins over everything above):\n- Scenario 2's search sets include_unknown_company false (with the default true, a cleared industry is unknown and still matches).",
       "reuse": {
