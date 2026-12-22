@@ -1,0 +1,736 @@
+{
+  "$schema": "blitz-tasks/1.0",
+  "plan": "jobs-company-profiles",
+  "updated": "2026-12-22T19:07:47Z",
+  "tasks": [
+    {
+      "id": "T-001",
+      "title": "Company profile tables, JobCompany profile columns, profile settings",
+      "role": "backend",
+      "files": [
+        "pipeline/db.py",
+        "pipeline/jobs/__init__.py",
+        ".env.example",
+        "tests/test_jobs_company_tables.py"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "for t in test_fact_is_unique_per_company_field_source test_news_is_unique_per_company_url test_stat_is_unique_per_company_week test_existing_database_gains_company_profile_columns test_profile_settings_defaults_and_bounds; do venv/bin/python -m pytest tests/test_jobs_company_tables.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE '^class JobCompanyFact\\(SQLModel, table=True\\)' pipeline/db.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE '^class JobCompanyNews\\(SQLModel, table=True\\)' pipeline/db.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE '^class JobCompanyStat\\(SQLModel, table=True\\)' pipeline/db.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q '^# JOBS_PROFILE_COMPANIES_PER_RUN=\\|^JOBS_PROFILE_COMPANIES_PER_RUN=' .env.example",
+          "timeout": 10
+        },
+        {
+          "cmd": "venv/bin/python -m pytest tests/test_job_tables.py tests/test_jobs_v2_tables.py tests/test_jobs_base.py -q",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research: docs/research/2026-12-22_jobs-v2-search-first.md §Company data (per-field provenance).\npipeline/db.py:\n- JobCompany gains (all Optional, default None, NO index=True; init_db only ADDs COLUMNs): description:str, industry:str (\"; \"-joined names), hq:str, headcount:int, founded_year:int, is_public:bool, ticker:str, yc_batch:str, wikidata_id:str, profile_match:str (domain|name|manual|none), profile_refreshed_at:datetime (stamp of the last attempt, success or not).\n- JobCompanyFact: id, company_id (FK jobcompany.id, index), field:str, value:str (JSON text), source:str (wikidata|yc|postings|hn), source_url Optional[str], as_of Optional[datetime] (date the fact describes), fetched_at datetime default utcnow. UniqueConstraint(company_id, field, source).\n- JobCompanyNews: id, company_id (FK, index), title, url, discussion_url Optional, source (hn), published_at datetime, points Optional[int], fetched_at. UniqueConstraint(company_id, url).\n- JobCompanyStat: id, company_id (FK, index), week_start:str (ISO date of that week's Monday), open_postings:int. UniqueConstraint(company_id, week_start).\npipeline/jobs/__init__.py jobs_settings(): profile_companies_per_run (JOBS_PROFILE_COMPANIES_PER_RUN, default 40, min 0; 0 = no network lookups), profile_refresh_days (JOBS_PROFILE_REFRESH_DAYS, default 7, min 1), profile_delay_seconds (JOBS_PROFILE_DELAY_SECONDS, default 1.0, negative falls back), profile_sources (JOBS_PROFILE_SOURCES, default wikidata,yc,hn; use the existing _list_env). Follow the existing DEFAULT_* constants and _int_env/_float_env helpers.\n.env.example: the four keys, commented with defaults, in the Jobs block.\nMigration test: build a SQLite file with the pre-change jobcompany table (copy the approach of tests/test_jobs_v2_tables.py), run init_db, assert the new columns exist and old rows read back with None.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n 'JobCompanyFact|company/|enrich|wikidata' pipeline api web/composables",
+        "candidates": [
+          {
+            "path": "pipeline/jobs/seeds.py",
+            "verdict": "adds companies, holds no attributes"
+          },
+          {
+            "path": "pipeline/jobs/research.py",
+            "verdict": "LLM board lookup, not company facts"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-002",
+      "title": "Company facts store: upsert, source precedence, merged profile, denormalize",
+      "role": "backend",
+      "files": [
+        "pipeline/jobs/company/__init__.py",
+        "pipeline/jobs/company/facts.py",
+        "tests/test_jobs_company_facts.py"
+      ],
+      "depends_on": [
+        "T-001"
+      ],
+      "verify": [
+        {
+          "cmd": "for t in test_set_fact_updates_in_place test_replace_source_drops_facts_the_source_no_longer_gives test_wikidata_wins_over_yc_for_industry_and_hq test_headcount_takes_the_most_recent_value test_merged_profile_lists_alternatives_with_sources test_apply_profile_writes_and_clears_company_columns test_bad_json_in_a_fact_is_skipped_not_raised; do venv/bin/python -m pytest tests/test_jobs_company_facts.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE '^def merged_profile\\(' pipeline/jobs/company/facts.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE '^def apply_profile\\(' pipeline/jobs/company/facts.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "test -f pipeline/jobs/company/facts.py && ! grep -nE \"TODO|NotImplementedError|PLACEHOLDER|FIXME\" pipeline/jobs/company/facts.py",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "pipeline/jobs/company/__init__.py: docstring only (what the package is, the four sources), no imports that pull network code.\nfacts.py API (all take an open Session, never commit):\n- Fact dataclass(field, value, source_url=None, as_of=None). value is any JSON-serializable Python value.\n- set_fact(session, company_id, field, value, source, source_url=None, as_of=None, now=None): upsert on (company_id, field, source).\n- replace_source(session, company_id, source, facts: list[Fact], now=None) -> int: upserts every fact and deletes that source's other facts for the company (a source that stopped stating something must not leave a stale value). Returns facts written.\n- FIELD_SOURCES: per-field source order. description, industry, hq, country, founded_year, website: wikidata then yc. is_public, ticker, exchange: wikidata. yc_batch, yc_stage, yc_status, yc_url, tags: yc. Everything from source 'postings' (open_postings, workplace_mix, remote_policy, salary_range, top_skills, top_locations, departments, stale_share, hiring_trend): postings.\n- headcount is the exception: the fact with the latest effective date wins, where effective date = as_of, else fetched_at (Wikidata headcounts are often years old; the YC directory's is undated but current).\n- merged_profile(session, company_id) -> dict[str, ProfileField]; ProfileField(value, source, source_url, as_of, fetched_at, alternatives: list of the losing facts as the same shape without alternatives). A fact whose value is not valid JSON is skipped and logged by class name.\n- apply_profile(session, company) -> None: sets JobCompany.description, industry ('; '.join of a list value, or the string), hq, headcount, founded_year, is_public, ticker, yc_batch from the merged profile; a field with no fact becomes None (so removing a wrong match clears the columns). Does not touch wikidata_id, profile_match, profile_refreshed_at.\nTests use the temp DB from tests/conftest.py (read it first) and real rows, no mocks.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n 'JobCompanyFact|company/|enrich|wikidata' pipeline api web/composables",
+        "candidates": [
+          {
+            "path": "pipeline/jobs/seeds.py",
+            "verdict": "adds companies, holds no attributes"
+          },
+          {
+            "path": "pipeline/jobs/research.py",
+            "verdict": "LLM board lookup, not company facts"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-003",
+      "title": "Wikidata source: find the company entity by domain or name, read its facts",
+      "role": "backend",
+      "files": [
+        "pipeline/jobs/company/wikidata.py",
+        "tests/test_jobs_company_wikidata.py",
+        "tests/fixtures/jobs_company/wikidata_entity.json"
+      ],
+      "depends_on": [
+        "T-002"
+      ],
+      "verify": [
+        {
+          "cmd": "for t in test_domain_match_queries_all_url_variants test_two_entities_for_one_domain_is_no_match test_name_match_needs_exact_label_and_business_description test_ambiguous_name_is_no_match test_name_match_rejected_when_website_is_another_domain test_facts_from_entity_fixture test_headcount_uses_latest_dated_statement test_deprecated_statements_are_ignored test_listed_company_is_public_with_ticker test_fetch_failure_returns_none_not_raise; do venv/bin/python -m pytest tests/test_jobs_company_wikidata.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q 'query.wikidata.org/sparql' pipeline/jobs/company/wikidata.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'wbgetentities' pipeline/jobs/company/wikidata.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "test -s tests/fixtures/jobs_company/wikidata_entity.json",
+          "timeout": 10
+        },
+        {
+          "cmd": "test -f pipeline/jobs/company/wikidata.py && ! grep -nE \"TODO|NotImplementedError|PLACEHOLDER|FIXME\" pipeline/jobs/company/wikidata.py",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "All HTTP through an injected fetch_fn defaulting to pipeline.jobs.ats.fetch_json (returns (data, status, error)); tests pass a fake fetch_fn, never the network. Shapes below were probed live on 2026-12-22.\nfind_entity(name, domain, fetch_fn=fetch_json) -> Optional[EntityMatch(qid, method)]:\n1. domain given: GET https://query.wikidata.org/sparql params {format: json, query: SELECT DISTINCT ?item WHERE { VALUES ?site { <8 URL variants> } ?item wdt:P856 ?site } LIMIT 5}; variants = http/https x bare/www x with/without trailing slash. Domain is validated against ^[a-z0-9.-]+$ before it goes into the query (reject anything else: it is interpolated into SPARQL). bindings[].item.value ends in the QID. Exactly one distinct item -> method 'domain'. (A CONTAINS filter timed out live; VALUES answers in under a second.)\n2. else name: GET https://www.wikidata.org/w/api.php params {action: wbsearchentities, search: name, language: en, type: item, limit: 5, format: json}; candidates .search[] {id, label, description}. Keep those whose label equals the name ignoring case and a trailing legal suffix (Inc, LLC, Ltd, Corp, GmbH, Co) AND whose description matches a business word (company, corporation, business, startup, firm, manufacturer, bank, retailer, software, platform, service, provider, airline, studio, agency). Exactly one -> method 'name'; zero or several -> None. Live: 'Stripe' returns the company plus a color band, a Gremlins character and a beetle family.\nfetch_facts(match, company_domain, fetch_fn) -> Optional[list[Fact]] (None = fetch failed; [] = nothing usable):\n- GET api.php {action: wbgetentities, ids: QID, props: claims|descriptions, languages: en, format: json}. Statement = claims[P][i]: rank, mainsnak.datavalue.value, qualifiers.\n- Skip rank 'deprecated'. Prefer rank 'preferred' when present.\n- P452 industry (item ids, all), P159 hq (first by rank), P17 country, P571 inception value.time '+2010-00-00T00:00:00Z' -> 2010 (month and day may be 00: parse the year only), P1128 employees value.amount '+8000' with qualifiers.P585[0].datavalue.value.time as as_of: take the statement with the latest P585 (undated ones only if none is dated), P414 exchange with qualifiers.P249[0].datavalue.value as ticker -> facts is_public=True, ticker, exchange. No P414 -> NO is_public fact (unknown is not private). P856 website (string). descriptions.en.value -> description.\n- Item ids -> one more call {action: wbgetentities, ids: 'Q1|Q2', props: labels, languages: en} -> entities[Q].labels.en.value. An id without an English label is dropped.\n- A name-matched entity whose P856 host differs from company_domain (when the company has one) is rejected: return [].\n- Every Fact gets source_url https://www.wikidata.org/wiki/<QID>.\nFixture: save a trimmed real wbgetentities response for Q7624104 (keep P31, P452, P159, P17, P571, P1128, P856, P112 and descriptions) fetched with curl and a generic User-Agent; add a small hand-built second entity in the test for the listed-company case (P414 + P249) and a deprecated statement.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n 'JobCompanyFact|company/|enrich|wikidata' pipeline api web/composables",
+        "candidates": [
+          {
+            "path": "pipeline/jobs/seeds.py",
+            "verdict": "adds companies, holds no attributes"
+          },
+          {
+            "path": "pipeline/jobs/research.py",
+            "verdict": "LLM board lookup, not company facts"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-004",
+      "title": "YC directory source: match by website or name, read batch, team size, industry",
+      "role": "backend",
+      "files": [
+        "pipeline/jobs/company/yc.py",
+        "tests/test_jobs_company_yc.py"
+      ],
+      "depends_on": [
+        "T-002"
+      ],
+      "verify": [
+        {
+          "cmd": "for t in test_matches_by_website_host_ignoring_www_and_scheme test_name_match_only_without_domain_and_only_when_unique test_domain_mismatch_blocks_name_match test_facts_for_a_directory_row test_zero_team_size_gives_no_headcount test_directory_load_failure_returns_none test_malformed_rows_are_skipped; do venv/bin/python -m pytest tests/test_jobs_company_yc.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q 'yc-oss.github.io/api/companies/all.json' pipeline/jobs/company/yc.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE '^def load_directory\\(' pipeline/jobs/company/yc.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "test -f pipeline/jobs/company/yc.py && ! grep -nE \"TODO|NotImplementedError|PLACEHOLDER|FIXME\" pipeline/jobs/company/yc.py",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "load_directory(fetch_fn=fetch_json) -> Optional[YcDirectory]: GET https://yc-oss.github.io/api/companies/all.json (live 2026-12-22: 11 MB, 6,423 rows, a JSON list). Loaded once per refresh run by the caller, never per company. Index rows by website host (lowercased, scheme and leading www. removed, path dropped) and by casefolded name; a name or host that appears on two rows is marked ambiguous and never matches. Rows that are not dicts or lack a name are skipped.\nRow keys used (verified live on the Stripe row): name, website ('http://stripe.com'), one_liner, team_size (7000), industry ('Fintech'), subindustry, tags (list), batch ('Summer 2009'), status ('Active'), stage ('Growth'), all_locations ('San Francisco, CA, USA'; several are separated by '; '), url (the ycombinator.com page).\nfacts_for(directory, name, domain) -> list[Fact]: host match first; name match only when the company has no domain and the name is unique in the directory; a company with a domain that differs from the row's host never matches by name. Facts: yc_batch, yc_status, yc_stage, yc_url, description (one_liner), industry (list: industry then subindustry when different, split a 'A -> B' subindustry on ' -> ' and keep the last part), tags, hq (first all_locations entry), website, headcount (team_size when an int > 0; no as_of). source_url = the row's url. Empty strings give no fact.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n 'yc-oss' pipeline",
+        "candidates": [
+          {
+            "path": "pipeline/jobs/seeds.py",
+            "verdict": "reads hiring.json to seed company names; all.json attributes are not read anywhere"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-005",
+      "title": "Derived company stats from stored postings, weekly open-job snapshots, hiring trend",
+      "role": "backend",
+      "files": [
+        "pipeline/jobs/company/derived.py",
+        "tests/test_jobs_company_derived.py"
+      ],
+      "depends_on": [
+        "T-002"
+      ],
+      "verify": [
+        {
+          "cmd": "for t in test_open_postings_and_workplace_mix test_remote_policy_needs_three_known_postings test_salary_range_uses_most_common_currency test_top_skills_counts_across_postings test_closed_postings_and_muted_companies_are_ignored test_weekly_stat_is_upserted_once_per_week test_hiring_trend_compares_with_a_snapshot_at_least_three_weeks_old test_company_with_no_open_postings_drops_derived_facts test_stale_share_needs_five_open_postings; do venv/bin/python -m pytest tests/test_jobs_company_derived.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE '^def derive_all\\(' pipeline/jobs/company/derived.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'JobCompanyStat' pipeline/jobs/company/derived.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "test -f pipeline/jobs/company/derived.py && ! grep -nE \"TODO|NotImplementedError|PLACEHOLDER|FIXME\" pipeline/jobs/company/derived.py",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "derive_all(session, now=None) -> DerivedSummary(companies, facts_written). One query for open postings (closed_at IS NULL) joined to board and company where company.status != 'muted'; group in Python; write per company with facts.replace_source(session, company_id, 'postings', facts). No network. Commits nothing (caller commits).\nFacts: open_postings (int). workplace_mix {remote, hybrid, onsite, unknown} from workplace_type, falling back to remote=True -> remote. remote_policy: among known postings (need >= 3): remote share >= 0.6 -> 'remote-first'; onsite share >= 0.6 -> 'on-site'; hybrid share >= 0.6 -> 'hybrid'; else 'mixed'. salary_range {min, max, currency, postings}: over postings with salary_min, in the most common salary_currency; min of salary_min, max of salary_max or salary_min. top_skills: up to 15 {name, count} from the skills column (JSON list text; bad JSON = no skills), count desc then name. top_locations: up to 10 {name, count} using city + country when present else the location string. departments: up to 10 {name, count}. stale_share: share (0..1, 2 decimals) of open postings whose posted_at (else first_seen) is more than 90 days before now, only with >= 5 open postings.\nJobCompanyStat: upsert (company_id, week_start = ISO date of now's Monday) with open_postings. hiring_trend {current, previous, previous_week, delta}: previous = the newest stat with week_start at least 21 days before this week's; no such row -> no fact.\nA company that had 'postings' facts and now has no open posting gets open_postings 0 and loses the rest (replace_source handles it), and a stat row of 0.\nJobPosting columns to read: see pipeline/db.py (workplace_type, remote, salary_min, salary_max, salary_currency, skills, city, country, location, department, posted_at, first_seen).",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n 'JobCompanyFact|company/|enrich|wikidata' pipeline api web/composables",
+        "candidates": [
+          {
+            "path": "pipeline/jobs/seeds.py",
+            "verdict": "adds companies, holds no attributes"
+          },
+          {
+            "path": "pipeline/jobs/research.py",
+            "verdict": "LLM board lookup, not company facts"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-006",
+      "title": "Company news from Hacker News stories that link to the company's site",
+      "role": "backend",
+      "files": [
+        "pipeline/jobs/company/news.py",
+        "tests/test_jobs_company_news.py"
+      ],
+      "depends_on": [
+        "T-001"
+      ],
+      "verify": [
+        {
+          "cmd": "for t in test_only_stories_on_the_company_host_are_kept test_subdomain_stories_are_kept test_company_without_domain_gets_no_news_and_no_request test_store_news_upserts_by_url_and_keeps_newest_twenty test_non_http_url_and_missing_title_are_skipped test_fetch_failure_returns_none; do venv/bin/python -m pytest tests/test_jobs_company_news.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q 'hn.algolia.com/api/v1/search_by_date' pipeline/jobs/company/news.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'restrictSearchableAttributes' pipeline/jobs/company/news.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "test -f pipeline/jobs/company/news.py && ! grep -nE \"TODO|NotImplementedError|PLACEHOLDER|FIXME\" pipeline/jobs/company/news.py",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "fetch_news(domain, fetch_fn=fetch_json) -> Optional[list[NewsItem]] (None = request failed). No domain -> [] without a request: name queries are too ambiguous to trust.\nGET https://hn.algolia.com/api/v1/search_by_date params {query: <domain>, restrictSearchableAttributes: url, tags: story, numericFilters: points>=5, hitsPerPage: 20}. hits[] keys: title, url, created_at (ISO, Z), points, objectID.\nThe url search is fuzzy: live, query 'stripe.com' returned stripes.com stories. So keep a hit only when its URL host equals the domain or ends with '.' + domain (compare lowercased, leading www. removed). Skip hits without title or with a non-http(s) url. Title capped at 300 chars. discussion_url = https://news.ycombinator.com/item?id=<objectID> (objectID must be digits, else None).\nstore_news(session, company_id, items, now=None) -> int added: upsert on (company_id, url) (points and title refresh), then delete all but the newest 20 by published_at for that company. published_at stored as naive UTC like the rest of the schema (see how inventory.py stores posted_at).\nGDELT is deliberately not used: two spaced probe requests both answered 429 on 2026-12-22.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n 'hn.algolia' pipeline",
+        "candidates": [
+          {
+            "path": "pipeline/jobs/seeds.py",
+            "verdict": "reads the Who is hiring thread, not company stories"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-007",
+      "title": "Profile refresh run: budgeted, oldest first, per-company isolation; wired into the daily job",
+      "role": "backend",
+      "files": [
+        "pipeline/jobs/company/refresh.py",
+        "api/scheduler.py",
+        "tests/test_jobs_company_refresh.py"
+      ],
+      "depends_on": [
+        "T-003",
+        "T-004",
+        "T-005",
+        "T-006"
+      ],
+      "verify": [
+        {
+          "cmd": "for t in test_never_refreshed_companies_go_first_then_oldest test_followed_companies_before_catalog_companies test_limit_zero_still_derives_but_makes_no_request test_recently_refreshed_company_is_skipped test_one_failing_company_does_not_stop_the_next test_failed_company_is_stamped_so_it_is_not_retried_next_run test_manual_match_uses_the_stored_entity test_match_none_skips_wikidata_but_keeps_other_sources test_yc_directory_is_loaded_once_per_run test_disabled_source_is_not_called test_columns_are_applied_after_refresh test_scheduled_run_refreshes_profiles_before_rematch; do venv/bin/python -m pytest tests/test_jobs_company_refresh.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE '^def refresh_profiles\\(' pipeline/jobs/company/refresh.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE '^def refresh_company\\(' pipeline/jobs/company/refresh.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'refresh_profiles' api/scheduler.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "venv/bin/python -m pytest tests/test_scheduler_jobs.py -q",
+          "timeout": 300
+        },
+        {
+          "cmd": "test -f pipeline/jobs/company/refresh.py && ! grep -nE \"TODO|NotImplementedError|PLACEHOLDER|FIXME\" pipeline/jobs/company/refresh.py",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "refresh_profiles(session, *, limit=None, now=None, fetch_fn=fetch_json, sleep_fn=time.sleep) -> ProfileRefreshSummary(derived_companies, companies_refreshed, companies_failed, facts_written, news_added). Settings from jobs_settings() (profile_companies_per_run, profile_refresh_days, profile_delay_seconds, profile_sources); limit overrides the per-run count.\nOrder: 1. derived.derive_all, commit. 2. Pick companies: status active, profile_refreshed_at NULL or older than refresh_days; order: never refreshed first, then oldest stamp; within that, source != 'catalog' before 'catalog'; then id. Take `limit`. limit 0 -> stop here (no request of any kind). 3. If 'yc' is enabled and at least one company was picked, yc.load_directory once; None -> yc is skipped this run, the others continue. 4. Per company call refresh_company; sleep_fn(delay) between companies, not after the last.\nrefresh_company(session, company, *, sources, yc_directory, now, fetch_fn) -> (facts_written, news_added): \n- wikidata (if enabled and profile_match != 'none'): profile_match == 'manual' with wikidata_id -> use that entity (method stays 'manual'); else find_entity(name, domain): a match sets wikidata_id and profile_match ('domain'|'name'); no match clears wikidata_id, sets profile_match None, and removes the company's wikidata facts. fetch_facts None (request failed) leaves existing wikidata facts alone.\n- yc (if enabled and directory loaded): replace_source(..., 'yc', facts_for(...)).\n- hn (if enabled): fetch_news(domain); a list -> store_news.\n- then facts.apply_profile, stamp profile_refreshed_at = now, commit.\n- Any exception: rollback, re-read the company, stamp profile_refreshed_at (a broken company must not be retried every run), commit, count failed, log the exception class name only.\napi/scheduler.py: add the step (\"profiles\", refresh_profiles) between \"score\" and \"rematch\" in _run_jobs_scheduled (rematch must see the new company attributes); update the docstring's step order. Add the scheduler test to tests/test_jobs_company_refresh.py (see tests/test_scheduler_jobs.py for how the steps are stubbed and ordered).",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n 'JobCompanyFact|company/|enrich|wikidata' pipeline api web/composables",
+        "candidates": [
+          {
+            "path": "pipeline/jobs/seeds.py",
+            "verdict": "adds companies, holds no attributes"
+          },
+          {
+            "path": "pipeline/jobs/research.py",
+            "verdict": "LLM board lookup, not company facts"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-008",
+      "title": "Company-attribute filters in saved searches",
+      "role": "backend",
+      "files": [
+        "pipeline/jobs/search.py",
+        "pipeline/jobs/search_store.py",
+        "tests/test_jobs_company_filters.py"
+      ],
+      "depends_on": [
+        "T-001"
+      ],
+      "verify": [
+        {
+          "cmd": "for t in test_industry_filter_is_a_case_insensitive_substring test_headcount_range test_unknown_company_value_follows_include_unknown_company test_public_true_needs_a_listed_company test_public_false_only_excludes_listed_companies test_yc_only_needs_a_batch test_founded_after test_headcount_min_above_max_is_rejected test_stored_filters_without_the_new_keys_still_load test_store_view_carries_company_columns; do venv/bin/python -m pytest tests/test_jobs_company_filters.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q 'industries_any' pipeline/jobs/search.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'company_headcount' pipeline/jobs/search_store.py pipeline/jobs/search.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "venv/bin/python -m pytest tests/test_jobs_search.py tests/test_jobs_search_store.py tests/test_api_job_search.py tests/test_check_fixes_api.py -q",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "JobSearchFilters (extra=forbid stays) gains: industries_any: list[_Text] (max _MAX_ENTRIES), headcount_min / headcount_max: Optional[int] ge 0 le 10_000_000, company_public: Optional[bool], yc_only: bool = False, founded_after: Optional[int] ge 1800 le 2100, include_unknown_company: bool = True. A model validator rejects headcount_min > headcount_max.\nPostingView gains company_industry, company_headcount, company_founded_year, company_is_public, company_yc_batch (all Optional, default None).\nposting_matches adds, after companies_none, a _check_company step returning the first failing name: 'industries_any' (any term is a case-insensitive substring of company_industry), 'headcount', 'company_public', 'yc_only', 'founded_after'. Unknown value (None) passes only when include_unknown_company, for industries_any, headcount, founded_after and company_public=True. company_public=False fails only when is_public is True (unknown is treated as not listed). yc_only fails whenever yc_batch is empty, whatever include_unknown_company says.\nsearch_store._view: fill the five fields from the JobCompany row (industry, headcount, founded_year, is_public, yc_batch). The preview path in api/routers/job_search.py builds views through the same helper or without a company: leave unstored previews with None (they then follow include_unknown_company).\nExisting saved searches store filters JSON without these keys: defaults must load them unchanged (test it by validating a dict of only old keys).",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n 'companies_none|company_name' pipeline/jobs/search.py",
+        "candidates": [
+          {
+            "path": "pipeline/jobs/search.py",
+            "verdict": "extend JobSearchFilters and PostingView here; the test file is new"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-009",
+      "title": "Company profile API: read, refresh one company, correct the Wikidata match",
+      "role": "backend",
+      "files": [
+        "api/routers/job_companies.py",
+        "api/main.py",
+        "api/routers/jobs.py",
+        "tests/test_api_job_companies.py"
+      ],
+      "depends_on": [
+        "T-007"
+      ],
+      "verify": [
+        {
+          "cmd": "for t in test_profile_returns_fields_with_provenance_news_and_stats test_profile_of_unknown_company_is_404 test_refresh_runs_one_company_and_returns_profile test_refresh_needs_the_write_header test_set_match_stores_manual_entity_and_refreshes test_set_match_none_clears_wikidata_facts_and_columns test_bad_entity_id_is_422 test_oversized_company_id_is_422 test_company_list_carries_profile_columns test_posting_rows_carry_company_id; do venv/bin/python -m pytest tests/test_api_job_companies.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q 'job_companies' api/main.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'jobs/companies/\\{id\\}/profile' api/routers/job_companies.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "venv/bin/python -m pytest tests/test_api_jobs.py tests/test_api_jobs_sort.py -q",
+          "timeout": 300
+        },
+        {
+          "cmd": "test -f api/routers/job_companies.py && ! grep -nE \"TODO|NotImplementedError|PLACEHOLDER|FIXME\" api/routers/job_companies.py",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "New router api/routers/job_companies.py, registered in api/main.py with prefix /api (same way job_search is). Path ids: Annotated[int, Path(ge=1, le=2**63 - 1)] as api/routers/jobs.py get_posting does. Errors through api.errors.coded (404 company_not_found). Datetimes through pipeline.clock.iso_z.\n- GET /jobs/companies/{id}/profile -> {company: {id, name, domain, source, status}, match: {method, wikidata_id}, refreshed_at, fields: {<name>: {value, source, source_url, as_of, fetched_at, alternatives: [{value, source, source_url, as_of, fetched_at}]}}, news: [{title, url, discussion_url, source, published_at, points}] newest first (max 20), stats: [{week_start, open_postings}] oldest first (last 26 weeks)}. Built from facts.merged_profile; values are returned as parsed JSON.\n- POST /jobs/companies/{id}/profile/refresh -> same body after refresh.refresh_company for that one company (loads the YC directory only if 'yc' is enabled). Runs inline: one company is a handful of requests. Mutating, so it needs X-Requested-With (middleware; test that a request without it is refused, see tests/test_api_job_search.py for the expected status).\n- PUT /jobs/companies/{id}/profile/match body (extra=forbid) {wikidata_id: Optional[str] matching ^Q[1-9][0-9]{0,11}$}: a value -> profile_match 'manual', wikidata_id set; null -> profile_match 'none', wikidata_id cleared and the company's wikidata facts deleted. Then refresh_company and return the profile.\n- Tests inject the fetch function: expose a module-level _fetch = fetch_json in the router that tests monkeypatch (same pattern as the catalog import route in api/routers/job_search.py), so no test touches the network.\napi/routers/jobs.py: CompanyOut gains industry, hq, headcount, founded_year, is_public, yc_batch, profile_refreshed_at (all Optional); PostingOut gains company_id: int (set where the row is built; PostingDetailOut inherits it).",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n 'jobs/companies' api/routers",
+        "candidates": [
+          {
+            "path": "api/routers/jobs.py",
+            "verdict": "company list/add/import/rescan routes live here; profile routes get their own router to keep that file from growing"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-010",
+      "title": "Web: company profile composable and dialog",
+      "role": "frontend",
+      "files": [
+        "web/composables/useJobCompanyApi.ts",
+        "web/components/JobCompanyProfileDialog.vue",
+        "web/tests/useJobCompanyApi.test.ts",
+        "web/tests/JobCompanyProfileDialog.test.ts"
+      ],
+      "depends_on": [
+        "T-009"
+      ],
+      "verify": [
+        {
+          "cmd": "cd web && npx vitest run tests/useJobCompanyApi.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "cd web && npx vitest run tests/JobCompanyProfileDialog.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q 'profile/match' web/composables/useJobCompanyApi.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'data-testid=\"company-not-this\"' web/components/JobCompanyProfileDialog.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "test -f web/components/JobCompanyProfileDialog.vue && ! grep -n 'v-html' web/components/JobCompanyProfileDialog.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "cd web && npx nuxt typecheck 2>&1 | grep -c 'error TS' | grep -qx 0",
+          "timeout": 400
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "useJobCompanyApi.ts: types JobCompanyProfile, JobCompanyProfileField, JobCompanyNewsItem, JobCompanyStatPoint (unique names, Job-prefixed); functions getCompanyProfile(id), refreshCompanyProfile(id), setCompanyMatch(id, wikidataId | null). Use the shared request helper in web/utils/api exactly as useJobSearchApi.ts does (mutations send the write header through it).\nJobCompanyProfileDialog.vue (props: companyId: number | null, modelValue: boolean; emits update:modelValue, changed): loads on open; loading, error (with retry) and empty ('No profile data yet. Refresh to look this company up.') states.\nSections: header (name, domain link, description); Facts list (Industry, Headquarters, Founded, Employees with the as-of year, Public (ticker, exchange), YC batch and stage), each row showing its source label ('Wikidata', 'YC directory', 'From postings') as a small caption and linking source_url; when a field has alternatives show them in a tooltip or expandable caption; Hiring (open jobs, trend delta vs previous_week, remote policy, pay range, share of postings older than 90 days), Top skills as chips, Locations, Departments; News list (title links to url, 'discussion' links to discussion_url, date, points).\nMatch notice: when match.method is 'name' show a warning banner 'Matched by name only. Check that this is the right company.' with button data-testid=\"company-not-this\" calling setCompanyMatch(id, null); always offer a small form (input data-testid=\"company-wikidata-id\", button data-testid=\"company-set-match\") to set a Wikidata id (client-side pattern Q + digits). Refresh button data-testid=\"company-refresh\" with a busy state.\nEvery external link: target _blank, rel 'noopener noreferrer', rendered only when the URL starts with http:// or https://. Text is rendered as text, never v-html. Footer attribution: 'Company facts from Wikidata (CC0) and the Y Combinator directory (yc-oss). News from Hacker News.' Follow web/DESIGN.md and reuse web/components/ui shells. Tests mount with the project's existing Quasar test setup (copy web/tests/JobDetailDialog.test.ts).",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n 'profile' web/composables web/components",
+        "candidates": [
+          {
+            "path": "web/components/JobsProfilePanel.vue",
+            "verdict": "the owner's own job profile, unrelated"
+          },
+          {
+            "path": "web/components/JobDetailDialog.vue",
+            "verdict": "pattern to follow for a detail dialog on DialogShell"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-011",
+      "title": "Web: open the profile from Companies and from a posting; company columns",
+      "role": "frontend",
+      "files": [
+        "web/components/JobCompaniesPanel.vue",
+        "web/components/JobDetailDialog.vue",
+        "web/composables/useJobsApi.ts",
+        "web/tests/JobCompaniesPanel.test.ts",
+        "web/tests/JobDetailDialog.test.ts"
+      ],
+      "depends_on": [
+        "T-010"
+      ],
+      "verify": [
+        {
+          "cmd": "cd web && npx vitest run tests/JobCompaniesPanel.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "cd web && npx vitest run tests/JobDetailDialog.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q 'JobCompanyProfileDialog' web/components/JobCompaniesPanel.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'JobCompanyProfileDialog' web/components/JobDetailDialog.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'company_id' web/composables/useJobsApi.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "cd web && npx vitest run tests/jobs.test.ts tests/useJobsApi.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q 'company-profile-' web/tests/JobCompaniesPanel.test.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'posting-company' web/tests/JobDetailDialog.test.ts",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "useJobsApi.ts: the company type gains industry, hq, headcount, founded_year, is_public, yc_batch, profile_refreshed_at (nullable); the posting type gains company_id: number.\nJobCompaniesPanel.vue: add Industry, Employees and HQ to each company row (em dash when unknown; employees formatted with thousands separators), and a 'Profile' action (data-testid=\"company-profile-<id>\") that opens JobCompanyProfileDialog for that company; reload the list when the dialog emits changed.\nJobDetailDialog.vue: the company name becomes a button (data-testid=\"posting-company\") that opens JobCompanyProfileDialog with the posting's company_id.\nAdd tests to the two existing test files (keep every existing test unchanged): the profile action opens the dialog with the right id; unknown values render the em dash; the posting dialog opens the company profile."
+    },
+    {
+      "id": "T-012",
+      "title": "Web: company filters in the search form, plus country, employment type, ATS and minimum fit",
+      "role": "frontend",
+      "files": [
+        "web/components/JobSearchFilterForm.vue",
+        "web/composables/useJobSearchApi.ts",
+        "web/tests/JobSearchFilterForm.test.ts"
+      ],
+      "depends_on": [
+        "T-008"
+      ],
+      "verify": [
+        {
+          "cmd": "cd web && npx vitest run tests/JobSearchFilterForm.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q 'industries_any' web/components/JobSearchFilterForm.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'include_unknown_company' web/composables/useJobSearchApi.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'min_fit_score' web/components/JobSearchFilterForm.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "cd web && npx vitest run tests/job-searches.test.ts tests/useJobSearchApi.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "cd web && npx nuxt typecheck 2>&1 | grep -c 'error TS' | grep -qx 0",
+          "timeout": 400
+        },
+        {
+          "cmd": "grep -q 'filter-industries' web/tests/JobSearchFilterForm.test.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'filter-min-fit' web/tests/JobSearchFilterForm.test.ts",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "useJobSearchApi.ts: the filters type gains industries_any: string[], headcount_min / headcount_max: number | null, company_public: boolean | null, yc_only: boolean, founded_after: number | null, include_unknown_company: boolean; the empty-filters factory sets [], null, null, null, false, null, true.\nJobSearchFilterForm.vue: a 'Company' group with: industries (chips input, data-testid=\"filter-industries\"), employees min and max (number inputs, data-testid=\"filter-headcount-min\"/\"filter-headcount-max\"; show an inline error and emit nothing invalid when min > max), ownership select Any / Publicly listed / Not listed (data-testid=\"filter-public\") mapping to null / true / false, YC only toggle (data-testid=\"filter-yc\"), founded after year (data-testid=\"filter-founded-after\"), 'Include companies with unknown details' toggle (data-testid=\"filter-unknown-company\").\nAlso add the four filters the API already supports but the form never exposed: countries (chips, data-testid=\"filter-countries\"), employment_types (multi-select Full-time, Part-time, Contract, Internship, Temporary; data-testid=\"filter-employment\"), ats_kinds (multi-select of greenhouse, lever, ashby and the other adapter kinds listed in the JobBoard model comment; data-testid=\"filter-ats\"), min_fit_score (0-100 number, data-testid=\"filter-min-fit\").\nFollow the form's existing control style and emit shape; existing tests stay unchanged. New tests: each control round-trips into the emitted filters; loading a search without the new keys shows the defaults."
+    },
+    {
+      "id": "T-013",
+      "title": "End-to-end test: refresh a company from recorded responses, filter on it, read it over the API",
+      "role": "test",
+      "files": [
+        "tests/test_jobs_company_e2e.py"
+      ],
+      "depends_on": [
+        "T-007",
+        "T-008",
+        "T-009"
+      ],
+      "verify": [
+        {
+          "cmd": "for t in test_refresh_then_filter_then_profile_api test_wrong_name_match_can_be_removed_and_filter_stops_matching test_all_sources_down_leaves_derived_stats_and_no_crash; do venv/bin/python -m pytest tests/test_jobs_company_e2e.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q 'refresh_profiles' tests/test_jobs_company_e2e.py",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "role test, test file only (--test-only-ok: the product is the test). No network: one fake fetch function routes by URL (query.wikidata.org/sparql, wikidata.org/w/api.php by its action param, yc-oss all.json, hn.algolia.com) and serves tests/fixtures/jobs_company/wikidata_entity.json plus small inline bodies; any other URL fails the test.\nScenario 1: one active company with a domain and a board with 6 open postings (mixed workplace, salaries, skills) -> refresh_profiles -> JobCompany.industry/hq/headcount/founded_year set, derived facts present, news stored; a saved search with industries_any matching the industry and headcount_min below the value matches after search_store.rematch_all, and a search with a non-matching industry and include_unknown_company false does not; GET /api/jobs/companies/{id}/profile returns each field with its source.\nScenario 2: a company without a domain matched by name -> PUT profile/match with null -> wikidata facts and columns cleared, the industry search no longer matches after rematch_all.\nScenario 3: fetch function that returns (None, 'error', 'boom') for everything -> summary counts no refreshed facts from network sources, derived facts exist, nothing raises, profile_refreshed_at is stamped.",
+      "reuse": {
+        "decision": "create",
+        "searched": "ls tests | grep e2e",
+        "candidates": [
+          {
+            "path": "tests/test_jobs_search_e2e.py",
+            "verdict": "pattern for a DB + API end-to-end test; covers search, not companies"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-014",
+      "title": "Docs: README company profiles section, settings, attribution; CHANGELOG",
+      "role": "infra",
+      "files": [
+        "README.md",
+        "CHANGELOG.md"
+      ],
+      "depends_on": [
+        "T-009",
+        "T-012"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'JOBS_PROFILE_COMPANIES_PER_RUN' README.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qi 'wikidata' README.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qi 'yc-oss' README.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'Company profiles' CHANGELOG.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "awk '/^## \\[Unreleased\\]/{f=1;next} /^## \\[/{f=0} f' CHANGELOG.md | grep -qi 'company'",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "README Jobs section: a 'Company profiles' subsection: what is collected and from where (Wikidata: industry, headquarters, founding year, employees with date, exchange and ticker; YC directory via yc-oss: batch, team size, stage; own postings: open jobs, weekly trend, remote policy, pay range, top skills, locations, departments, share of old postings; Hacker News: stories linking to the company's site), how matching works (website first, exact name with a business description second, shown as 'matched by name' and correctable), what is NOT available (funding, ratings, layoffs, H-1B, SEC filings; say none is collected), the four JOBS_PROFILE_* settings with defaults, company filters in saved searches and what 'unknown' means, attribution (Wikidata CC0; yc-oss; HN Algolia API). US English. CHANGELOG under ## [Unreleased]: Added entries for company profiles, company filters, the extra form controls (countries, employment type, ATS, minimum fit)."
+    }
+  ]
+}

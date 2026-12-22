@@ -1,0 +1,21 @@
+{
+  "$schema": "blitz-holdout/1.0",
+  "checks": [],
+  "plan": "jobs-company-profiles",
+  "updated": "2026-12-22T19:08:32Z",
+  "locks": {
+    "tests/test_job_tables.py": "f134c76bf9f87185bb7665922f16309725e9b5fc6bde6188b4680c74fdc0cc67",
+    "tests/test_jobs_v2_tables.py": "7a9abffb41c8653bfeee9b8f72ac7cfeb1f93df575311c5b191a3c58b98a98a9",
+    "tests/test_jobs_base.py": "65c01741ceb5907d1d9bc5daf6c87a5f7c32dc65d8ad48a332b079cfdc988b1f",
+    "tests/test_scheduler_jobs.py": "8be5e0b43527676a085b5a1982eacb1d9435d0c89cd8f3b85735b60582d4dba8",
+    "tests/test_jobs_search.py": "201726438e5b35eff6bc3fe49f4e8ded594447400e20c9f5c57f34c2780737a1",
+    "tests/test_jobs_search_store.py": "905872c71d926c5ee6a3a3fa648210303fdd9d0822075cca8f8631d8044205b7",
+    "tests/test_api_job_search.py": "f5e93766cc31f466725b5b5b5a4a1fd626908df9218ab9f1eb44af0f48a915a8",
+    "tests/test_check_fixes_api.py": "99d99130d2005e102a6dab9599f8f7447fcad1770db47c8dc2adfe077fde97d4",
+    "tests/test_api_jobs.py": "59a3374583cdd6dc42cd69244a345d1d36cd1243c0cd06030bd028243c3d8638",
+    "tests/test_api_jobs_sort.py": "4e685b99838a23fe01d593e234a88e1f601b305954eaf5c22751be6e2501952c",
+    "web/tests/JobCompaniesPanel.test.ts": "cad21526c2c13e380690584b241b87a47b38065536077c1a4f0c45d90fd43bb9",
+    "web/tests/JobDetailDialog.test.ts": "5ca35af1a9b80458f9d5b5accc958ae5921d17743fe7a3f7e5d2f427ea705947",
+    "web/tests/JobSearchFilterForm.test.ts": "261e7c7c3c65b0f3e8a11ac078489b1332f8d10e3affcb30e1af80a3bde6aef2"
+  }
+}
