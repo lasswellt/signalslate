@@ -48,7 +48,8 @@ Design decisions (docs/_research/2026-09-21_jobs-collector.md §Dedup / change d
   adapter reports directly are not all covered by content_hash, so they are copied on every poll.
 - Saved searches are matched inside store_listing(), so every path that stores a board's postings
   (daily run, catalog sweep, manual rescan) records matches the same way. It runs after the
-  board's commit, so a matching failure cannot undo the poll.
+  board's commit, so a matching failure cannot undo the poll, and it is only logged, so the board
+  is not reported as failed either. The daily run's closing rematch picks up what was missed.
 - Adapters pass on whatever the ATS sent, so usable_postings() checks types, the apply link's
   scheme and repeated ids before anything is parsed. A posting it drops counts as not listed, so
   a stored row whose link is no longer http(s) closes like any other missing posting.
@@ -388,9 +389,11 @@ def _upsert_postings(
 def store_listing(session: "db.Session", board: JobBoard, listing: PreparedListing) -> PollSummary:
     """
     Writes and commits a prepared listing, then records saved-search matches for the board's open
-    postings. Raises whatever the database raises; the caller rolls back.
+    postings. Raises whatever the database raises while storing; the caller rolls back. A matching
+    failure is only logged: the postings are already committed by then.
     """
     now = utcnow()
+    board_id = board.id  # reading it off the row after a rollback would query the database again
     upserted, closed, reopened = _upsert_postings(session, board, listing, now)
 
     board.last_error = None
@@ -400,10 +403,14 @@ def store_listing(session: "db.Session", board: JobBoard, listing: PreparedListi
     if listing.skipped:
         _log.warning("jobs store_listing: board %s: %d unusable postings", board.id, listing.skipped)
 
-    open_ids = select(JobPosting.id).where(
-        JobPosting.board_id == board.id, col(JobPosting.closed_at).is_(None)
-    )
-    match_postings(session, list(session.exec(open_ids)))
+    try:
+        open_ids = select(JobPosting.id).where(
+            JobPosting.board_id == board_id, col(JobPosting.closed_at).is_(None)
+        )
+        match_postings(session, list(session.exec(open_ids)))
+    except Exception as exc:  # the poll itself succeeded
+        session.rollback()
+        _log.warning("jobs store_listing: matching board %s failed: %s", board_id, type(exc).__name__)
 
     return PollSummary(
         boards_polled=1,

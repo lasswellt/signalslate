@@ -491,6 +491,21 @@ def test_poll_board_records_no_match_for_disabled_search(session, board):
     assert session.exec(select(JobSearchMatch)).all() == []
 
 
+def test_matching_failure_does_not_fail_the_poll(session, board, monkeypatch):
+    def broken(session, posting_ids):
+        raise RuntimeError("secret detail")
+
+    monkeypatch.setattr(inventory, "match_postings", broken)
+
+    summary = inventory.poll_all(session, get_adapter_fn=lambda kind: FakeAdapter(postings=[_raw()]))
+
+    assert (summary.boards_polled, summary.boards_failed, summary.postings_upserted) == (1, 0, 1)
+    assert session.exec(select(JobPosting)).one().title == "Engineer"
+    stored = session.exec(select(JobBoard)).one()
+    assert stored.last_error is None
+    assert stored.last_polled_at is not None
+
+
 def test_closed_posting_gets_no_new_match(session, board):
     _posting(session, board.id, external_id="closed", closed_at=utcnow(), missed_polls=3)
     _posting(session, board.id, external_id="closing", missed_polls=2)
