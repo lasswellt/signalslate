@@ -11,3 +11,4 @@ web/.nuxt/
 web/.output/
 docs/local/
 !pipeline/packages/data/
+!pipeline/jobs/data/

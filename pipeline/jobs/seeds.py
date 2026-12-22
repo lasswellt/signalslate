@@ -44,7 +44,7 @@ from pipeline.jobs.ats import fetch_json, match_any_url
 _log = logging.getLogger(__name__)
 
 _MAX_CSV_FIELDS = 2
-_SOURCE_VALUES = ("watchlist", "yc", "hn", "email", "manual")
+_SOURCE_VALUES = ("watchlist", "yc", "hn", "email", "manual", "catalog")
 
 _YC_HIRING_URL = "https://yc-oss.github.io/api/companies/hiring.json"
 # Sane cap so one opt-in import_yc() call can't flood the DB or run forever against a growing
@@ -105,7 +105,7 @@ def add_company(session: "db.Session", name: str, domain: Optional[str] = None, 
         session: An open SQLModel Session.
         name: Company name as reported by the source.
         domain: Company domain, when known (e.g. derived from a careers-page/website URL).
-        source: One of watchlist | yc | hn | email | manual (JobCompany.source's documented values).
+        source: One of watchlist | yc | hn | email | manual | catalog.
 
     Returns:
         The stored JobCompany row (added to session; caller commits).
@@ -128,6 +128,10 @@ def add_company(session: "db.Session", name: str, domain: Optional[str] = None, 
     now = utcnow()
     if row is None:
         row = JobCompany(name=normalized_name, domain=domain, source=source, status="active", first_seen=now)
+    elif row.source == "catalog" and source != "catalog":
+        # The owner (or one of their own sources) now follows a company the catalog found first:
+        # it stops being a catalog company, so later catalog boards of that name cannot attach to it.
+        row.source = source
     row.last_seen = now
     session.add(row)
     return row

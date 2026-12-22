@@ -7,7 +7,10 @@ Design decisions:
   sqlmodel select, the same pattern api.routers.domains uses for Domain/DomainSnapshot: none of
   pipeline.jobs.seeds/inventory expose a list function of their own (they're all mutations), so
   there's nothing to call through for a plain filtered read.
-- GET /jobs/postings joins JobPosting -> JobBoard -> JobCompany the same way
+- GET /jobs/postings and GET /jobs/postings/count share one filter builder (_posting_filters), so
+  a page and its total cannot disagree. The total is its own route rather than a response header,
+  which the web client could only read through CORS expose_headers and another request helper.
+- The posting routes join JobPosting -> JobBoard -> JobCompany the same way
   pipeline.collectors.jobs._company_by_board does: two follow-up id->row queries and Python dict
   lookups, not a SQL JOIN — no SQL join appears anywhere else in this codebase, so this stays
   consistent with it rather than introducing a new query style for one endpoint.
@@ -17,10 +20,10 @@ Design decisions:
   pipeline.jobs.* or the network/LLM directly.
 - POST /jobs/companies/{id}/rescan runs the same per-company resolve step
   (pipeline.jobs.resolve.resolve_company, falling through to pipeline.jobs.research.
-  research_company on a miss) and per-board poll step (pipeline.jobs.ats.get_adapter +
-  pipeline.jobs.inventory._upsert_postings) that resolve_pending()/poll_all() run for every
-  pending/resolved row, scoped to just this one company/its boards so a rescan reflects instantly
-  rather than waiting for the next scheduled jobs_refresh run. research_company (the paid LLM
+  research_company on a miss) and per-board poll step (pipeline.jobs.inventory.poll_board) that
+  resolve_pending()/poll_all() run for every pending/resolved row, scoped to just this one
+  company/its boards so a rescan reflects instantly rather than waiting for the next scheduled
+  jobs_refresh run. research_company (the paid LLM
   step, with web_search/web_fetch tool calls) has no caller-side timeout of its own, so it's run in
   a worker thread with a wall-clock timeout here: one slow/hung research call must never hang this
   request forever. A timeout degrades to "no hit", the same shape research_company itself already
@@ -31,13 +34,15 @@ Design decisions:
   the most trustworthy signal available.
 """
 import concurrent.futures
+import json
 import logging
 from datetime import timedelta
-from typing import Any, Literal, Optional
+from typing import Annotated, Any, Literal, Optional
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, Path, Query
 from pydantic import BaseModel, ConfigDict
-from sqlmodel import col, select
+from sqlalchemy.exc import IntegrityError
+from sqlmodel import col, func, select
 
 from api.errors import coded
 from api.schemas import ImportBody, ImportOut
@@ -113,6 +118,25 @@ class PostingOut(BaseModel):
     fit_reason: Optional[str]
     company_name: str
     ats_kind: str
+    posted_at: Optional[str]
+    department: Optional[str]
+    workplace_type: Optional[str]
+    seniority: Optional[str]
+    salary_min: Optional[int]
+    salary_max: Optional[int]
+    salary_currency: Optional[str]
+    city: Optional[str]
+    country: Optional[str]
+    skills: list[str]
+
+
+class PostingDetailOut(PostingOut):
+    # Only on the detail route: descriptions are too large to repeat on every row of a page.
+    description_text: Optional[str]
+
+
+class PostingCountOut(BaseModel):
+    total: int
 
 
 def _board_out(row: JobBoard) -> BoardOut:
@@ -160,7 +184,64 @@ def _posting_out(row: JobPosting, company_name: str, ats_kind: str) -> PostingOu
         fit_reason=row.fit_reason,
         company_name=company_name,
         ats_kind=ats_kind,
+        posted_at=iso_z(row.posted_at),
+        department=row.department,
+        workplace_type=row.workplace_type,
+        seniority=row.seniority,
+        salary_min=row.salary_min,
+        salary_max=row.salary_max,
+        salary_currency=row.salary_currency,
+        city=row.city,
+        country=row.country,
+        skills=json.loads(row.skills) if row.skills else [],
     )
+
+
+def _postings_out(session: Any, postings: list[JobPosting]) -> list[PostingOut]:
+    """Postings with their company name and ATS kind, looked up once for the whole batch."""
+    board_ids = {posting.board_id for posting in postings}
+    boards = {row.id: row for row in session.exec(select(JobBoard).where(col(JobBoard.id).in_(board_ids))).all()}
+    company_ids = {board.company_id for board in boards.values()}
+    companies = {
+        row.id: row.name
+        for row in session.exec(select(JobCompany).where(col(JobCompany.id).in_(company_ids))).all()
+    }
+
+    out: list[PostingOut] = []
+    for posting in postings:
+        board = boards.get(posting.board_id)
+        ats_kind = board.ats_kind if board is not None else ""
+        company_name = companies.get(board.company_id, "") if board is not None else ""
+        out.append(_posting_out(posting, company_name, ats_kind))
+    return out
+
+
+def _posting_filters(
+    min_score: Optional[int] = None,
+    status: Optional[Literal["open", "closed"]] = None,
+    company: Optional[str] = None,
+    text: Optional[str] = None,
+    remote: Optional[bool] = None,
+) -> list[Any]:
+    """WHERE clauses for the posting filters: min_score (fit_score >=), status (open = closed_at is
+    None), company (substring match against the company name), text (substring match against
+    title), remote."""
+    conditions: list[Any] = []
+    if min_score is not None:
+        conditions.append(col(JobPosting.fit_score) >= min_score)
+    if status == "open":
+        conditions.append(col(JobPosting.closed_at).is_(None))
+    elif status == "closed":
+        conditions.append(col(JobPosting.closed_at).is_not(None))
+    if remote is not None:
+        conditions.append(col(JobPosting.remote) == remote)
+    if text:
+        conditions.append(col(JobPosting.title).contains(text))
+    if company:
+        company_ids = select(JobCompany.id).where(col(JobCompany.name).contains(company))
+        board_ids = select(JobBoard.id).where(col(JobBoard.company_id).in_(company_ids))
+        conditions.append(col(JobPosting.board_id).in_(board_ids))
+    return conditions
 
 
 def _research_with_timeout(name: str, domain: Optional[str]):
@@ -246,9 +327,10 @@ def import_companies_inbox() -> ImportOut:
 def rescan_company(id: int) -> CompanyOut:
     """
     Resolves (when this company has no JobBoard yet) and polls this one company's board(s)
-    synchronously, then returns its current resolution state. See module docstring for why this
-    mirrors resolve_pending()/poll_all() scoped to one company, and how the LLM research step is
-    time-bounded.
+    synchronously, then returns its current resolution state. A resolved board that another company
+    already holds is not added, and the company is returned still unresolved. See module docstring
+    for why this mirrors resolve_pending()/poll_all() scoped to one company, and how the LLM
+    research step is time-bounded.
     """
     with db.get_session() as session:
         company = session.get(JobCompany, id)
@@ -275,26 +357,17 @@ def rescan_company(id: int) -> CompanyOut:
                     verified_at=utcnow(),
                 )
                 session.add(board)
-                session.commit()
-                session.refresh(board)
-                boards = [board]
+                try:
+                    session.commit()
+                except IntegrityError as exc:  # UNIQUE(ats_kind, board_id), as in resolve_pending()
+                    session.rollback()
+                    _log.warning("jobs rescan: company %s board rejected: %s", id, type(exc).__name__)
+                else:
+                    session.refresh(board)
+                    boards = [board]
 
-        now = utcnow()
         for board in boards:
-            try:
-                adapter = ats.get_adapter(board.ats_kind)
-                raw_postings = adapter.list_postings(board.board_id)
-            except Exception as exc:  # one board's adapter failure must never 500 the request
-                _log.warning("jobs rescan: poll failed for board %s: %s", board.id, type(exc).__name__)
-                board.last_error = type(exc).__name__
-                session.add(board)
-                session.commit()
-                continue
-            inventory._upsert_postings(session, board, raw_postings, now)
-            board.last_error = None
-            board.last_polled_at = now
-            session.add(board)
-            session.commit()
+            inventory.poll_board(session, board, ats.get_adapter)
 
         session.refresh(company)
         return _company_out(company, session)
@@ -321,58 +394,47 @@ def override_board(id: int, body: BoardOverrideBody) -> BoardOut:
 
 @router.get("/jobs/postings", response_model=list[PostingOut])
 def list_postings(
-    min_score: Optional[int] = None,
-    status: Optional[Literal["open", "closed"]] = None,
-    company: Optional[str] = None,
-    text: Optional[str] = None,
-    remote: Optional[bool] = None,
+    conditions: list[Any] = Depends(_posting_filters),
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    sort: Literal["last_seen", "first_seen", "fit"] = "last_seen",
+    descending: bool = True,
 ) -> list[PostingOut]:
-    """Filterable posting list: min_score (fit_score >=), status (open = closed_at is None), company
-    (substring match against the joined company name), text (substring match against title), remote."""
+    """One page of postings matching the filters (see _posting_filters), most recently seen first.
+
+    Sorting happens here, not in the client: the client holds one page, so a client-side sort would
+    order that page only and the best fits could sit on a page the user never opens.
+    """
     with db.get_session() as session:
-        statement = select(JobPosting)
-        if min_score is not None:
-            statement = statement.where(col(JobPosting.fit_score) >= min_score)
-        if status == "open":
-            statement = statement.where(col(JobPosting.closed_at).is_(None))
-        elif status == "closed":
-            statement = statement.where(col(JobPosting.closed_at).is_not(None))
-        if remote is not None:
-            statement = statement.where(JobPosting.remote == remote)
-        if text:
-            statement = statement.where(col(JobPosting.title).contains(text))
+        key = {
+            "last_seen": col(JobPosting.last_seen),
+            "first_seen": col(JobPosting.first_seen),
+            "fit": col(JobPosting.fit_score),
+        }[sort]
+        order = [key.desc() if descending else key.asc()]
+        if sort == "fit":
+            # Unscored postings go last in either direction; equal scores list the newest first.
+            order = [col(JobPosting.fit_score).is_(None), *order, col(JobPosting.first_seen).desc()]
+        # id breaks ties (a whole poll shares one timestamp), keeping pages stable.
+        statement = select(JobPosting).where(*conditions).order_by(*order, col(JobPosting.id).desc())
+        postings = session.exec(statement.offset(offset).limit(limit)).all()
+        return _postings_out(session, list(postings))
 
-        if company:
-            matching_company_ids = {
-                row.id
-                for row in session.exec(select(JobCompany).where(col(JobCompany.name).contains(company))).all()
-                if row.id is not None
-            }
-            matching_board_ids = {
-                row.id
-                for row in session.exec(select(JobBoard).where(col(JobBoard.company_id).in_(matching_company_ids))).all()
-                if row.id is not None
-            } if matching_company_ids else set()
-            if not matching_board_ids:
-                return []
-            statement = statement.where(col(JobPosting.board_id).in_(matching_board_ids))
 
-        postings = session.exec(statement.order_by(col(JobPosting.last_seen).desc())).all()
-        if not postings:
-            return []
+@router.get("/jobs/postings/count", response_model=PostingCountOut)
+def count_postings(conditions: list[Any] = Depends(_posting_filters)) -> PostingCountOut:
+    """How many postings match the same filters as GET /jobs/postings, across all pages."""
+    with db.get_session() as session:
+        total = session.exec(select(func.count()).select_from(JobPosting).where(*conditions)).one()
+        return PostingCountOut(total=total)
 
-        board_ids = {posting.board_id for posting in postings}
-        boards = {row.id: row for row in session.exec(select(JobBoard).where(col(JobBoard.id).in_(board_ids))).all()}
-        company_ids = {board.company_id for board in boards.values()}
-        companies = {
-            row.id: row.name
-            for row in (session.exec(select(JobCompany).where(col(JobCompany.id).in_(company_ids))).all() if company_ids else [])
-        }
 
-        out: list[PostingOut] = []
-        for posting in postings:
-            board = boards.get(posting.board_id)
-            ats_kind = board.ats_kind if board is not None else ""
-            company_name = companies.get(board.company_id, "") if board is not None else ""
-            out.append(_posting_out(posting, company_name, ats_kind))
-        return out
+@router.get("/jobs/postings/{id}", response_model=PostingDetailOut)
+def get_posting(id: Annotated[int, Path(ge=1, le=2**63 - 1)]) -> PostingDetailOut:
+    """One posting with its plain-text description."""
+    with db.get_session() as session:
+        row = session.get(JobPosting, id)
+        if row is None:
+            raise coded(404, "posting_not_found", "Posting not found")
+        [out] = _postings_out(session, [row])
+        return PostingDetailOut(**out.model_dump(), description_text=row.description_text)

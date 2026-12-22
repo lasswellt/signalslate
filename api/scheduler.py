@@ -9,23 +9,28 @@ no TZ set runs UTC, so "0 6 * * *" meant as 6am local would fire at 6am UTC — 
 """
 import logging
 import os
+from datetime import timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 from dotenv import dotenv_values
-from sqlmodel import select
+from sqlmodel import func, select
 
 from pipeline import db
+from pipeline.clock import utcnow
 from pipeline.config_store import STATIC_DEFAULTS, load_config
-from pipeline.db import JobsProfile
+from pipeline.db import JobBoardCatalog, JobsProfile
 from pipeline.domains import DEFAULT_REFRESH_CRON, domain_settings
 from pipeline.domains.inventory import refresh_snapshots, sync_all
 from pipeline.jobs import DEFAULT_REFRESH_CRON as JOBS_DEFAULT_REFRESH_CRON
 from pipeline.jobs import jobs_settings
+from pipeline.jobs.catalog import import_catalog
 from pipeline.jobs.inventory import poll_all, resolve_pending
 from pipeline.jobs.scoring import score_new
+from pipeline.jobs.search_store import rematch_all
+from pipeline.jobs.sweep import sweep_catalog
 from pipeline.packages import DEFAULT_REFRESH_CRON as PACKAGES_DEFAULT_REFRESH_CRON
 from pipeline.packages import packages_settings
 from pipeline.packages.poll import refresh_due
@@ -64,6 +69,7 @@ JOB_ID = "daily_digest_run"
 DOMAINS_JOB_ID = "domains_refresh"
 JOBS_JOB_ID = "jobs_refresh"
 PACKAGES_JOB_ID = "packages_refresh"
+CATALOG_MAX_AGE = timedelta(days=7)
 
 
 def _run_scheduled() -> None:
@@ -89,25 +95,51 @@ def _run_domains_scheduled() -> None:
         _log.warning("domains scheduled refresh failed: %s", type(exc).__name__)
 
 
+def _import_catalog_if_stale(session: "db.Session") -> None:
+    """
+    Re-downloads the board catalog only when it is empty or a week old: the public lists change
+    slowly. Age comes from last_seen_at, which every import stamps; added_at would stay old
+    whenever a list gains no new boards, forcing a download every run.
+    """
+    newest = session.scalar(select(func.max(JobBoardCatalog.last_seen_at)))
+    if newest is None or utcnow() - newest > CATALOG_MAX_AGE:
+        import_catalog(session)
+
+
+def _score_if_profiled(session: "db.Session") -> None:
+    """A fresh install with no JobsProfile is a normal state, so it is not warned about."""
+    profile = session.exec(select(JobsProfile)).first()
+    if profile is not None:
+        score_new(session, profile)
+    else:
+        _log.info("jobs scheduled refresh: no JobsProfile configured yet, skipping scoring")
+
+
 def _run_jobs_scheduled() -> None:
     """
-    Resolve -> poll -> score, run inline in one session so a scoring pass always sees postings this
-    run's own poll just upserted. Any failure is caught here (never left to APScheduler's own
-    traceback logging) and logged by exception CLASS only, per pipeline/redact.py: a resolver/ATS/
-    LLM error can echo request/response detail.
-
-    Scoring is skipped (not a failure) when no JobsProfile row exists yet: a fresh install with the
-    profile never configured is a normal state, not something to warn about.
+    Resolve -> poll -> catalog import -> sweep -> score -> rematch, run inline in one session so
+    SQLite has a single writer. Rematch is last so min_fit_score and posted_within_days see this
+    run's scores and dates. Each step fails on its own: the session is rolled back and the later
+    steps still run. Failures are never left to APScheduler's own traceback logging and are logged
+    by exception CLASS only, per pipeline/redact.py: a resolver/ATS/LLM error can echo
+    request/response detail.
     """
+    steps = (
+        ("resolve", resolve_pending),
+        ("poll", poll_all),
+        ("catalog import", _import_catalog_if_stale),
+        ("sweep", sweep_catalog),
+        ("score", _score_if_profiled),
+        ("rematch", rematch_all),
+    )
     try:
         with db.get_session() as session:
-            resolve_pending(session)
-            poll_all(session)
-            profile = session.exec(select(JobsProfile)).first()
-            if profile is not None:
-                score_new(session, profile)
-            else:
-                _log.info("jobs scheduled refresh: no JobsProfile configured yet, skipping scoring")
+            for name, step in steps:
+                try:
+                    step(session)
+                except Exception as exc:
+                    session.rollback()
+                    _log.warning("jobs scheduled refresh: %s failed: %s", name, type(exc).__name__)
     except Exception as exc:
         _log.warning("jobs scheduled refresh failed: %s", type(exc).__name__)
 

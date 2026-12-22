@@ -40,6 +40,10 @@ DEFAULT_SCORE_THRESHOLD = 0.6
 DEFAULT_MISSED_POLLS_TO_CLOSE = 3
 DEFAULT_MAX_LLM_RESOLVES_PER_RUN = 10
 DEFAULT_MAX_SCORE_PER_RUN = 50
+DEFAULT_SWEEP_BOARDS_PER_RUN = 1500
+DEFAULT_SWEEP_DELAY_SECONDS = 0.5
+DEFAULT_CATALOG_KINDS = ("greenhouse", "lever", "ashby")
+DEFAULT_RESOLVE_RETRY_DAYS = 7
 
 _MAX_SLUG_CANDIDATES = 3
 _COMPANY_SUFFIX_TOKENS = frozenset({
@@ -62,6 +66,10 @@ class JobsSettings:
     missed_polls_to_close: int
     max_llm_resolves_per_run: int
     max_score_per_run: int
+    sweep_boards_per_run: int = DEFAULT_SWEEP_BOARDS_PER_RUN
+    sweep_delay_seconds: float = DEFAULT_SWEEP_DELAY_SECONDS
+    catalog_kinds: tuple[str, ...] = DEFAULT_CATALOG_KINDS
+    resolve_retry_days: int = DEFAULT_RESOLVE_RETRY_DAYS
 
 
 def _float_env(env: dict, key: str, default: float) -> float:
@@ -76,25 +84,36 @@ def _float_env(env: dict, key: str, default: float) -> float:
         return default
 
 
-def _int_env(env: dict, key: str, default: int) -> int:
-    """The parsed int, or default (logged) when unset or not a valid integer."""
+def _int_env(env: dict, key: str, default: int, minimum: int) -> int:
+    """The parsed int, or default (logged when set) if unset, not an integer, or below minimum.
+    An out-of-range value is not clamped: it is a typo, and the default is the known-safe choice."""
     raw = (env.get(key) or "").strip()
     if not raw:
         return default
     try:
-        return int(raw)
+        value = int(raw)
     except ValueError:
         _log.warning("jobs_settings: %s is not a valid integer, using default", key)
         return default
+    if value < minimum:
+        _log.warning("jobs_settings: %s is below %d, using default", key, minimum)
+        return default
+    return value
+
+
+def _list_env(env: dict, key: str, default: tuple[str, ...]) -> tuple[str, ...]:
+    """Comma-separated names, lower-cased, or default when nothing but blanks and commas is set."""
+    items = tuple(part.strip().lower() for part in (env.get(key) or "").split(",") if part.strip())
+    return items or default
 
 
 def jobs_settings() -> JobsSettings:
     """
     Reads JOBS_* config through pipeline.health.env().
 
-    A malformed JOBS_SCORE_THRESHOLD, JOBS_MISSED_POLLS_TO_CLOSE, JOBS_MAX_LLM_RESOLVES_PER_RUN or
-    JOBS_MAX_SCORE_PER_RUN falls back to its documented default (logged) rather than raising:
-    nothing this config gates is a spend operation, so failing open to a safe default is enough.
+    A malformed numeric JOBS_* value, or an integer below its minimum, falls back to its documented
+    default (logged) rather than raising: nothing this config gates is a spend operation, so failing
+    open to a safe default is enough.
 
     Returns:
         JobsSettings with every field defaulted, so callers never see a missing key.
@@ -106,12 +125,22 @@ def jobs_settings() -> JobsSettings:
         refresh_cron=refresh_cron,
         score_threshold=_float_env(env, "JOBS_SCORE_THRESHOLD", DEFAULT_SCORE_THRESHOLD),
         missed_polls_to_close=_int_env(
-            env, "JOBS_MISSED_POLLS_TO_CLOSE", DEFAULT_MISSED_POLLS_TO_CLOSE
+            env, "JOBS_MISSED_POLLS_TO_CLOSE", DEFAULT_MISSED_POLLS_TO_CLOSE, 1
         ),
         max_llm_resolves_per_run=_int_env(
-            env, "JOBS_MAX_LLM_RESOLVES_PER_RUN", DEFAULT_MAX_LLM_RESOLVES_PER_RUN
+            env, "JOBS_MAX_LLM_RESOLVES_PER_RUN", DEFAULT_MAX_LLM_RESOLVES_PER_RUN, 0
         ),
-        max_score_per_run=_int_env(env, "JOBS_MAX_SCORE_PER_RUN", DEFAULT_MAX_SCORE_PER_RUN),
+        max_score_per_run=_int_env(env, "JOBS_MAX_SCORE_PER_RUN", DEFAULT_MAX_SCORE_PER_RUN, 0),
+        sweep_boards_per_run=_int_env(
+            env, "JOBS_SWEEP_BOARDS_PER_RUN", DEFAULT_SWEEP_BOARDS_PER_RUN, 0
+        ),
+        sweep_delay_seconds=_float_env(
+            env, "JOBS_SWEEP_DELAY_SECONDS", DEFAULT_SWEEP_DELAY_SECONDS
+        ),
+        catalog_kinds=_list_env(env, "JOBS_CATALOG_KINDS", DEFAULT_CATALOG_KINDS),
+        resolve_retry_days=_int_env(
+            env, "JOBS_RESOLVE_RETRY_DAYS", DEFAULT_RESOLVE_RETRY_DAYS, 1
+        ),
     )
 
 

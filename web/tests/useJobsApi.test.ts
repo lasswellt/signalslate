@@ -143,6 +143,19 @@ describe('useJobsApi', () => {
     expect((fetchMock.mock.calls[4] as [string])[0].endsWith('/api/jobs/assist/queue')).toBe(true)
   })
 
+  it('countPostings calls the count route with the same filters', async () => {
+    const filters = { minScore: 7, status: 'open' as const, company: 'acme', text: 'staff', remote: false }
+    await api().listPostings({ ...filters, limit: 50, offset: 100 })
+    await api().countPostings(filters)
+
+    const [, list] = fetchMock.mock.calls[0] as [string, { params: Record<string, unknown> }]
+    const [countUrl, count] = fetchMock.mock.calls[1] as [string, { params: unknown }]
+    expect(countUrl.endsWith('/api/jobs/postings/count')).toBe(true)
+    const { limit, offset, ...listFilters } = list.params
+    expect([limit, offset]).toEqual([50, 100])
+    expect(count.params).toEqual(listFilters)
+  })
+
   it('drops undefined query params', async () => {
     await api().listCompanies()
     const [, options] = fetchMock.mock.calls[0] as [string, { params: unknown }]

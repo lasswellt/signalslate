@@ -197,6 +197,9 @@ class JobCompany(SQLModel, table=True):
     status: str = "active"  # active | muted
     first_seen: datetime = Field(default_factory=utcnow)
     last_seen: datetime = Field(default_factory=utcnow)
+    # Lets board resolution back off from companies that keep coming up empty.
+    resolve_attempts: int = 0
+    resolve_attempted_at: Optional[datetime] = None
 
 
 class JobBoard(SQLModel, table=True):
@@ -244,6 +247,25 @@ class JobPosting(SQLModel, table=True):
     missed_polls: int = 0
     fit_score: Optional[int] = None  # 0-100
     fit_reason: Optional[str] = None
+    # Search fields. All nullable: not every ATS reports them, and rows polled before they existed
+    # stay empty until the next poll. No indexes, because _add_missing_columns() cannot add one.
+    description_text: Optional[str] = None
+    posted_at: Optional[datetime] = None
+    department: Optional[str] = None
+    workplace_type: Optional[str] = None
+    employment_type: Optional[str] = None
+    seniority: Optional[str] = None
+    salary_min: Optional[int] = None
+    salary_max: Optional[int] = None
+    salary_currency: Optional[str] = None
+    salary_period: Optional[str] = None
+    country: Optional[str] = None
+    region: Optional[str] = None
+    city: Optional[str] = None
+    lat: Optional[float] = None
+    lon: Optional[float] = None
+    locations_json: Optional[str] = None  # JSON text
+    skills: Optional[str] = None  # JSON text
 
     __table_args__ = (UniqueConstraint("board_id", "external_id"),)
 
@@ -319,6 +341,58 @@ class JobApplication(SQLModel, table=True):
     assist_log: Optional[str] = None  # JSON blob: per-step fields filled/values/sources/overrides
     created_at: datetime = Field(default_factory=utcnow)
     submitted_at: Optional[datetime] = None
+
+
+class JobSavedSearch(SQLModel, table=True):
+    """
+    A search the owner keeps: discovery starts from these, not from a list of companies. `filters`
+    is JSON text so a new filter kind needs no schema change.
+    """
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str
+    filters: str = "{}"  # JSON object of search filters
+    enabled: bool = True
+    notify: bool = False  # opt-in: new matches reach the morning digest
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+    last_run_at: Optional[datetime] = None
+
+
+class JobSearchMatch(SQLModel, table=True):
+    """
+    A posting that matched a saved search, stored so results can be paged in SQL. UNIQUE(search_id,
+    posting_id): re-running a search must not reset `first_matched_at` or resurface a seen match.
+    """
+    id: Optional[int] = Field(default=None, primary_key=True)
+    search_id: int = Field(foreign_key="jobsavedsearch.id", index=True)
+    posting_id: int = Field(foreign_key="jobposting.id", index=True)
+    first_matched_at: datetime = Field(default_factory=utcnow)
+    seen_at: Optional[datetime] = None
+
+    __table_args__ = (UniqueConstraint("search_id", "posting_id"),)
+
+
+class JobBoardCatalog(SQLModel, table=True):
+    """
+    A board known from a public dataset but not necessarily followed. Kept apart from JobBoard
+    because polling and the Companies page assume every company there is one the owner follows;
+    a catalog row is promoted only once it yields a match. UNIQUE(ats_kind, slug): re-importing a
+    dataset updates the row instead of duplicating it.
+    """
+    id: Optional[int] = Field(default=None, primary_key=True)
+    ats_kind: str
+    slug: str
+    name: Optional[str] = None
+    dataset: str  # which public dataset listed it, for attribution
+    added_at: datetime = Field(default_factory=utcnow)
+    last_seen_at: datetime = Field(default_factory=utcnow)  # every import upsert; max = last import
+    last_swept_at: Optional[datetime] = None
+    open_jobs: Optional[int] = None  # None until first swept
+    fail_count: int = 0
+    dead: bool = False
+    promoted_board_id: Optional[int] = Field(default=None, foreign_key="jobboard.id")
+
+    __table_args__ = (UniqueConstraint("ats_kind", "slug"),)
 
 
 class Package(SQLModel, table=True):

@@ -10,6 +10,7 @@ the real pipeline.jobs.seeds/inventory logic against the temp DB.
 """
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -423,3 +424,126 @@ def test_list_postings_filters(client):
 
     resp = client.get("/api/jobs/postings", params={"company": "Nonexistent"})
     assert resp.json() == []
+
+
+def test_postings_limit_and_offset(client):
+    company = _insert_company()
+    assert company.id is not None
+    board = _insert_board(company.id)
+    assert board.id is not None
+    seen = utcnow()
+    for n in range(101):
+        _insert_posting(board.id, external_id=str(n), title=f"Job {n}", last_seen=seen)
+
+    assert len(client.get("/api/jobs/postings").json()) == 100
+
+    pages = [
+        client.get("/api/jobs/postings", params={"limit": 2, "offset": offset}).json() for offset in (0, 2)
+    ]
+    assert [row["title"] for page in pages for row in page] == ["Job 100", "Job 99", "Job 98", "Job 97"]
+
+    assert client.get("/api/jobs/postings", params={"limit": 500, "offset": 101}).json() == []
+    for params in ({"limit": 501}, {"limit": 0}, {"offset": -1}):
+        assert client.get("/api/jobs/postings", params=params).status_code == 422
+
+
+def test_postings_count_matches_filters(client):
+    acme = _insert_company(name="Acme Corp")
+    beta = _insert_company(name="Beta Inc")
+    assert acme.id is not None and beta.id is not None
+    board_a = _insert_board(acme.id, board_id="acme")
+    board_b = _insert_board(beta.id, board_id="beta")
+    assert board_a.id is not None and board_b.id is not None
+    _insert_posting(board_a.id, external_id="1", title="Backend Engineer", fit_score=80, remote=True)
+    _insert_posting(board_a.id, external_id="2", title="Sales Rep", fit_score=20, remote=False, closed_at=utcnow())
+    _insert_posting(board_b.id, external_id="1", title="Backend Developer", fit_score=90, remote=True)
+
+    for params, expected in (
+        ({}, 3),
+        ({"min_score": 50}, 2),
+        ({"status": "closed"}, 1),
+        ({"company": "Acme"}, 2),
+        ({"company": "Nonexistent"}, 0),
+        ({"text": "Backend", "remote": True, "status": "open"}, 2),
+    ):
+        assert client.get("/api/jobs/postings/count", params=params).json() == {"total": expected}
+        assert len(client.get("/api/jobs/postings", params=params).json()) == expected
+
+    assert client.get("/api/jobs/postings/count", params={"limit": 1}).json() == {"total": 3}
+
+
+def test_posting_detail_includes_description_text(client):
+    company = _insert_company()
+    assert company.id is not None
+    board = _insert_board(company.id)
+    assert board.id is not None
+    posting = _insert_posting(board.id, description_text="Build things.")
+
+    body = client.get(f"/api/jobs/postings/{posting.id}").json()
+    assert body["description_text"] == "Build things."
+    assert body["company_name"] == "Acme Corp"
+    assert body["ats_kind"] == "greenhouse"
+    assert "description_text" not in client.get("/api/jobs/postings").json()[0]
+
+
+def test_posting_detail_unknown_id_is_404(client):
+    resp = client.get("/api/jobs/postings/999")
+    assert resp.status_code == 404
+    assert resp.json()["detail"]["code"] == "posting_not_found"
+
+
+def test_posting_out_includes_parsed_fields(client):
+    company = _insert_company()
+    assert company.id is not None
+    board = _insert_board(company.id)
+    assert board.id is not None
+    parsed = {
+        "department": "Engineering",
+        "workplace_type": "hybrid",
+        "seniority": "senior",
+        "salary_min": 150000,
+        "salary_max": 180000,
+        "salary_currency": "USD",
+        "city": "Austin",
+        "country": "US",
+    }
+    _insert_posting(board.id, posted_at=datetime(2026, 1, 2, 3, 4, 5), skills='["Python", "SQL"]', **parsed)
+
+    row = client.get("/api/jobs/postings").json()[0]
+    assert {key: row[key] for key in parsed} == parsed
+    assert row["posted_at"] == "2026-01-02T03:04:05Z"
+    assert row["skills"] == ["Python", "SQL"]
+
+    _insert_posting(board.id, external_id="2", title="Unparsed", last_seen=datetime(2020, 1, 1))
+    unparsed = client.get("/api/jobs/postings").json()[1]
+    assert unparsed["skills"] == []
+    assert unparsed["posted_at"] is None
+
+
+def test_rescan_uses_poll_board(client, monkeypatch):
+    company = _insert_company(name="Acme Corp")
+    assert company.id is not None
+    board = _insert_board(company.id)
+    real_poll_board = jobs_router.inventory.poll_board
+    polled = []
+
+    def spy_poll_board(session, board_arg, get_adapter_fn):
+        polled.append(board_arg.id)
+        return real_poll_board(session, board_arg, get_adapter_fn)
+
+    monkeypatch.setattr(jobs_router.inventory, "poll_board", spy_poll_board)
+    monkeypatch.setattr(jobs_router.ats, "get_adapter", lambda kind: _FakeAdapter([]))
+
+    assert client.post(f"/api/jobs/companies/{company.id}/rescan").status_code == 200
+    assert polled == [board.id]
+
+    # A second company resolving to the same board is a normal response, not a constraint error.
+    other = _insert_company(name="Acme Duplicate")
+    monkeypatch.setattr(
+        jobs_router.resolve, "resolve_company",
+        lambda company_arg: ResolveResult(ats_kind="greenhouse", board_id="acme", resolved_by="pattern", confidence=1.0),
+    )
+    resp = client.post(f"/api/jobs/companies/{other.id}/rescan")
+    assert resp.status_code == 200
+    assert resp.json()["boards"] == []
+    assert polled == [board.id]

@@ -21,7 +21,7 @@ HTTP (requests stubbed at import site with synthetic payloads), Anthropic (fake 
   routers and install_security, and a real headless Chromium (SIGNALSLATE_ASSIST_HEADLESS=1) walking
   tests/fixtures/jobs_forms/multistep_form.html through pipeline.jobs.assist.__main__.run_session().
 
-The posting's apply_url is the local multistep fixture's file:// URL — that is what makes one
+The posting's apply_url is the local multistep fixture served over loopback http — that is what makes one
 synthetic Greenhouse posting flow all the way into a real browser session without a network.
 
 Two assertions are the point of the whole file:
@@ -32,9 +32,12 @@ Two assertions are the point of the whole file:
 2. No profile PII leaks: the synthetic full_name/email/phone never appear in any log record
    captured at DEBUG across the entire flow, nor in the digest Items' payloads.
 """
+import functools
+import http.server
 import json
 import logging
 import sys
+import threading
 from contextlib import contextmanager
 from datetime import timedelta
 from pathlib import Path
@@ -66,7 +69,22 @@ from pipeline.jobs.seeds import add_company  # noqa: E402
 WRITE = {"X-Requested-With": "signalslate"}
 
 FIXTURE_PATH = Path(__file__).resolve().parent / "fixtures" / "jobs_forms" / "multistep_form.html"
-FIXTURE_URL = f"file://{FIXTURE_PATH}"
+
+
+def _serve_fixtures() -> str:
+    """Serve the form fixtures on a loopback port: postings only keep http(s) apply links, so the
+    form must be reachable over http, as a real apply page is."""
+    class _Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, format: str, *args: Any) -> None:
+            pass
+
+    handler = functools.partial(_Quiet, directory=str(FIXTURE_PATH.parent))
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return f"http://127.0.0.1:{server.server_address[1]}/{FIXTURE_PATH.name}"
+
+
+FIXTURE_URL = _serve_fixtures()
 
 MODEL = "test-model"
 

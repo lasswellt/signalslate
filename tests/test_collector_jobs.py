@@ -8,14 +8,21 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
-from sqlmodel import SQLModel, create_engine
+from sqlmodel import SQLModel, create_engine, select
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from pipeline import db, health  # noqa: E402
 from pipeline.collectors import CollectionResult, Item  # noqa: E402
 from pipeline.collectors.jobs import collect_jobs  # noqa: E402
-from pipeline.db import JobApplication, JobBoard, JobCompany, JobPosting  # noqa: E402
+from pipeline.db import (  # noqa: E402
+    JobApplication,
+    JobBoard,
+    JobCompany,
+    JobPosting,
+    JobSavedSearch,
+    JobSearchMatch,
+)
 
 SINCE = datetime(2026, 9, 13, 6, 0, 0)
 UNTIL = datetime(2026, 9, 14, 6, 0, 0)
@@ -77,6 +84,29 @@ def _add_application(session, posting, **kw):
     session.commit()
     session.refresh(application)
     return application
+
+
+def _add_search(session, name="Python remote", notify=True):
+    search = JobSavedSearch(name=name, notify=notify)
+    session.add(search)
+    session.commit()
+    session.refresh(search)
+    return search
+
+
+def _add_match(session, search, posting, first_matched_at=SINCE + timedelta(hours=2)):
+    session.add(JobSearchMatch(search_id=search.id, posting_id=posting.id, first_matched_at=first_matched_at))
+    session.commit()
+
+
+def _seed_match(*, notify=True, first_matched_at=SINCE + timedelta(hours=2), **posting_kw):
+    with db.get_session() as session:
+        board = _add_board(session, _add_company(session))
+        posting_kw.setdefault("first_seen", SINCE - timedelta(days=3))
+        posting = _add_posting(session, board, **posting_kw)
+        search = _add_search(session, notify=notify)
+        _add_match(session, search, posting, first_matched_at)
+        return posting.id, search.id
 
 
 def test_no_data_returns_ok_empty(temp_db):
@@ -265,3 +295,74 @@ def test_db_session_error_returns_error_status_not_raised(temp_db, monkeypatch):
     assert result.source == "jobs"
     assert result.status == "error"
     assert result.items == []
+
+
+def test_new_saved_search_match_is_emitted(temp_db):
+    posting_id, search_id = _seed_match()
+
+    result = collect_jobs(SINCE, UNTIL)
+    assert result.status == "ok"
+    assert [i.item_type for i in result.items] == ["job_match"]
+    item = result.items[0]
+    assert item.external_id == f"job_match:{posting_id}"
+    assert item.occurred_at == SINCE + timedelta(hours=2)
+    assert item.payload == {
+        "posting_id": posting_id,
+        "title": "Staff Engineer",
+        "company": "Acme Inc",
+        "search_id": search_id,
+        "search": "Python remote",
+        "apply_url": "https://example.com/apply",
+    }
+
+
+def test_match_from_search_with_notify_off_is_not_emitted(temp_db):
+    _seed_match(notify=False)
+
+    assert collect_jobs(SINCE, UNTIL).items == []
+
+
+def test_match_outside_window_is_not_emitted(temp_db):
+    _seed_match(first_matched_at=SINCE - timedelta(hours=1))
+
+    assert collect_jobs(SINCE, UNTIL).items == []
+
+
+def test_high_fit_posting_matched_by_search_is_emitted_once(temp_db):
+    _seed_match(first_seen=SINCE + timedelta(hours=1), fit_score=90)
+
+    result = collect_jobs(SINCE, UNTIL)
+    assert [i.item_type for i in result.items] == ["job_new"]
+
+
+def test_search_matches_are_capped_with_summary_item(temp_db):
+    with db.get_session() as session:
+        board = _add_board(session, _add_company(session))
+        search = _add_search(session)
+        search_id = search.id
+        ids = []
+        for n in range(13):
+            posting = _add_posting(
+                session, board, external_id=f"job-{n}", first_seen=SINCE - timedelta(days=30 - n)
+            )
+            _add_match(session, search, posting)
+            ids.append(posting.id)
+
+    items = collect_jobs(SINCE, UNTIL).items
+    matches = [i for i in items if i.item_type == "job_match"]
+    assert [i.payload["posting_id"] for i in matches] == ids[:2:-1]
+    summaries = [i for i in items if i.item_type == "job_match_summary"]
+    assert len(summaries) == 1
+    assert summaries[0].payload["search_id"] == search_id
+    assert summaries[0].payload["remaining"] == 3
+
+
+def test_match_from_muted_company_is_not_emitted(temp_db):
+    _seed_match()
+    with db.get_session() as session:
+        for company in session.exec(select(JobCompany)).all():
+            company.status = "muted"
+            session.add(company)
+        session.commit()
+
+    assert collect_jobs(SINCE, UNTIL).items == []
