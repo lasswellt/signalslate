@@ -27,6 +27,7 @@ from pipeline.domains.inventory import refresh_snapshots, sync_all
 from pipeline.jobs import DEFAULT_REFRESH_CRON as JOBS_DEFAULT_REFRESH_CRON
 from pipeline.jobs import jobs_settings
 from pipeline.jobs.catalog import import_catalog
+from pipeline.jobs.company.refresh import refresh_profiles
 from pipeline.jobs.inventory import poll_all, resolve_pending
 from pipeline.jobs.scoring import score_new
 from pipeline.jobs.search_store import rematch_all
@@ -117,9 +118,9 @@ def _score_if_profiled(session: "db.Session") -> None:
 
 def _run_jobs_scheduled() -> None:
     """
-    Resolve -> poll -> catalog import -> sweep -> score -> rematch, run inline in one session so
-    SQLite has a single writer. Rematch is last so min_fit_score and posted_within_days see this
-    run's scores and dates. Each step fails on its own: the session is rolled back and the later
+    Resolve -> poll -> catalog import -> sweep -> score -> profiles -> rematch, run inline in one
+    session so SQLite has a single writer. Rematch is last so min_fit_score, posted_within_days and
+    the company filters see this run's scores, dates and company profiles. Each step fails on its own: the session is rolled back and the later
     steps still run. Failures are never left to APScheduler's own traceback logging and are logged
     by exception CLASS only, per pipeline/redact.py: a resolver/ATS/LLM error can echo
     request/response detail.
@@ -130,6 +131,7 @@ def _run_jobs_scheduled() -> None:
         ("catalog import", _import_catalog_if_stale),
         ("sweep", sweep_catalog),
         ("score", _score_if_profiled),
+        ("profiles", refresh_profiles),
         ("rematch", rematch_all),
     )
     try:
