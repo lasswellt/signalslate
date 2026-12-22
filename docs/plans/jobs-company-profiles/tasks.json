@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "jobs-company-profiles",
-  "updated": "2026-12-22T19:32:34Z",
+  "updated": "2026-12-22T19:34:07Z",
   "tasks": [
     {
       "id": "T-001",
@@ -145,11 +145,53 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T19:34:07Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "for t in test_set_fact_updates_in_place test_replace_source_drops_facts_the_source_no_longer_gives test_wikidata_wins_over_yc_for_industry_and_hq test_headcount_takes_the_most_recent_value test_merged_profile_lists_alternatives_with_sources test_apply_profile_writes_and_clears_company_columns test_bad_json_in_a_fact_is_skipped_not_raised test_company_host_normalizes_and_rejects test_undated_wikidata_headcount_loses_to_dated test_industry_column_is_union_of_sources; do venv/bin/python -m pytest tests/test_jobs_company_facts.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 4678,
+            "tail": ".                                                                        [100%]\n1 passed, 9 deselected in 0.27s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.28s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.27s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.27s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.28s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.28s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.30s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.27s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.26s",
+            "recorded_at": "2026-12-22T19:34:07Z"
+          },
+          {
+            "cmd": "grep -qE '^def merged_profile\\(' pipeline/jobs/company/facts.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:34:07Z"
+          },
+          {
+            "cmd": "grep -qE '^def apply_profile\\(' pipeline/jobs/company/facts.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:34:07Z"
+          },
+          {
+            "cmd": "test -f pipeline/jobs/company/facts.py && ! grep -nE \"TODO|NotImplementedError|PLACEHOLDER|FIXME\" pipeline/jobs/company/facts.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:34:07Z"
+          },
+          {
+            "cmd": "grep -qE '^def company_host\\(' pipeline/jobs/company/__init__.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:34:07Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "pipeline/jobs/company/__init__.py: docstring only (what the package is, the four sources), no imports that pull network code.\nfacts.py API (all take an open Session, never commit):\n- Fact dataclass(field, value, source_url=None, as_of=None). value is any JSON-serializable Python value.\n- set_fact(session, company_id, field, value, source, source_url=None, as_of=None, now=None): upsert on (company_id, field, source).\n- replace_source(session, company_id, source, facts: list[Fact], now=None) -> int: upserts every fact and deletes that source's other facts for the company (a source that stopped stating something must not leave a stale value). Returns facts written.\n- FIELD_SOURCES: per-field source order. description, industry, hq, country, founded_year, website: wikidata then yc. is_public, ticker, exchange: wikidata. yc_batch, yc_stage, yc_status, yc_url, tags: yc. Everything from source 'postings' (open_postings, workplace_mix, remote_policy, salary_range, top_skills, top_locations, departments, stale_share, hiring_trend): postings.\n- headcount is the exception: the fact with the latest effective date wins, where effective date = as_of, else fetched_at (Wikidata headcounts are often years old; the YC directory's is undated but current).\n- merged_profile(session, company_id) -> dict[str, ProfileField]; ProfileField(value, source, source_url, as_of, fetched_at, alternatives: list of the losing facts as the same shape without alternatives). A fact whose value is not valid JSON is skipped and logged by class name.\n- apply_profile(session, company) -> None: sets JobCompany.description, industry ('; '.join of a list value, or the string), hq, headcount, founded_year, is_public, ticker, yc_batch from the merged profile; a field with no fact becomes None (so removing a wrong match clears the columns). Does not touch wikidata_id, profile_match, profile_refreshed_at.\nTests use the temp DB from tests/conftest.py (read it first) and real rows, no mocks.\n\nREVISION (plan review round 1; where this conflicts with the text above, this wins):\n- pipeline/jobs/company/__init__.py also defines company_host(value: Optional[str]) -> Optional[str]: the one host normalizer for this package. Accepts a bare domain, 'www.' form or a full URL in any case; returns the lowercased host without scheme, path, port or leading 'www.'; returns None unless the result fully matches [a-z0-9.-]+ with at least one dot (use re.fullmatch: '$' would accept a trailing newline). Reuse pipeline.jobs.seeds._domain_from_website / normalize_domain if they fit; do not write a third parser. Stored JobCompany.domain values are whatever the owner typed ('Acme.com', 'www.acme.com', a URL), so every source calls this first.\n- Headcount rule, replacing the one above: a fact dated by as_of ranks by that date. An undated fact from source 'yc' ranks by fetched_at (the directory is current; yc.py only emits headcount for live companies). An undated fact from any other source ranks below every dated or yc fact. Equal dates: yc before wikidata.\n- apply_profile writes JobCompany.industry as the UNION of industry names from every source (wikidata first, then yc; case-insensitive de-dup; '; '-joined), so a filter for 'fintech' matches a company Wikidata calls 'financial services' and YC calls 'Fintech'. merged_profile['industry'] still reports the winning source's value with the others as alternatives.\n\nREVISION 2 (plan review round 2; wins over everything above):\n- company_host must handle what seeds._domain_from_website does not: a URL with a port ('https://www.acme.com:8080/x' -> 'acme.com') and a leading 'www.' ('www.acme.com' -> 'acme.com'). Write it on urllib.parse if the seeds helper cannot be reused cleanly; cover both in test_company_host_normalizes_and_rejects.",
       "reuse": {
@@ -461,11 +503,46 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T19:33:56Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "for t in test_industry_filter_is_a_case_insensitive_substring test_headcount_range test_unknown_company_value_follows_include_unknown_company test_public_true_needs_a_listed_company test_public_false_only_excludes_listed_companies test_yc_only_needs_a_batch test_founded_after test_headcount_min_above_max_is_rejected test_stored_filters_without_the_new_keys_still_load test_store_view_carries_company_columns test_unpromoted_board_follows_unknown_rule test_founded_after_is_inclusive; do venv/bin/python -m pytest tests/test_jobs_company_filters.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 5661,
+            "tail": ".                                                                        [100%]\n1 passed, 15 deselected in 0.27s\n.                                                                        [100%]\n1 passed, 15 deselected in 0.28s\n.....                                                                    [100%]\n5 passed, 11 deselected in 0.27s\n.                                                                        [100%]\n1 passed, 15 deselected in 0.25s\n.                                                                        [100%]\n1 passed, 15 deselected in 0.28s\n.                                                                        [100%]\n1 passed, 15 deselected in 0.27s\n..                                                                       [100%]\n2 passed, 14 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 15 deselected in 0.27s\n.                                                                        [100%]\n1 passed, 15 deselected in 0.25s\n.                                                                        [100%]\n1 passed, 15 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 15 deselected in 0.27s\n.                                                                        [100%]\n1 passed, 15 deselected in 0.32s",
+            "recorded_at": "2026-12-22T19:33:53Z"
+          },
+          {
+            "cmd": "grep -q 'industries_any' pipeline/jobs/search.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:33:53Z"
+          },
+          {
+            "cmd": "grep -q 'company_headcount' pipeline/jobs/search_store.py pipeline/jobs/search.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:33:53Z"
+          },
+          {
+            "cmd": "venv/bin/python -m pytest tests/test_jobs_search.py tests/test_jobs_search_store.py tests/test_api_job_search.py tests/test_check_fixes_api.py -q",
+            "exit": 0,
+            "duration_ms": 2651,
+            "tail": "......................................                                   [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n38 passed, 1 warning in 2.24s",
+            "recorded_at": "2026-12-22T19:33:56Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "JobSearchFilters (extra=forbid stays) gains: industries_any: list[_Text] (max _MAX_ENTRIES), headcount_min / headcount_max: Optional[int] ge 0 le 10_000_000, company_public: Optional[bool], yc_only: bool = False, founded_after: Optional[int] ge 1800 le 2100, include_unknown_company: bool = True. A model validator rejects headcount_min > headcount_max.\nPostingView gains company_industry, company_headcount, company_founded_year, company_is_public, company_yc_batch (all Optional, default None).\nposting_matches adds, after companies_none, a _check_company step returning the first failing name: 'industries_any' (any term is a case-insensitive substring of company_industry), 'headcount', 'company_public', 'yc_only', 'founded_after'. Unknown value (None) passes only when include_unknown_company, for industries_any, headcount, founded_after and company_public=True. company_public=False fails only when is_public is True (unknown is treated as not listed). yc_only fails whenever yc_batch is empty, whatever include_unknown_company says.\nsearch_store._view: fill the five fields from the JobCompany row (industry, headcount, founded_year, is_public, yc_batch). The preview path in api/routers/job_search.py builds views through the same helper or without a company: leave unstored previews with None (they then follow include_unknown_company).\nExisting saved searches store filters JSON without these keys: defaults must load them unchanged (test it by validating a dict of only old keys).\n\nREVISION (plan review round 1; where this conflicts with the text above, this wins):\n- Sweep limit (document it in the docstring of JobSearchFilters): a catalog board that is not yet a company has no company data, so during the sweep company filters see unknown values: yc_only never promotes a board, and the others promote only when include_unknown_company is true. Do not change sweep.py; add test_unpromoted_board_follows_unknown_rule asserting posting_matches on a view with all company fields None.\n\nREVISION 2 (plan review round 2; wins over everything above):\n- founded_after is inclusive: founded_after=2015 keeps companies founded in 2015 or later. Say so in the field's description.",
       "reuse": {
