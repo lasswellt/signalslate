@@ -200,6 +200,69 @@ class JobCompany(SQLModel, table=True):
     # Lets board resolution back off from companies that keep coming up empty.
     resolve_attempts: int = 0
     resolve_attempted_at: Optional[datetime] = None
+    # Profile fields: the merged view of JobCompanyFact rows, kept here so lists can read and filter
+    # without a join. No indexes, because _add_missing_columns() cannot add one.
+    description: Optional[str] = None
+    industry: Optional[str] = None  # "; "-joined names
+    hq: Optional[str] = None
+    headcount: Optional[int] = None
+    founded_year: Optional[int] = None
+    is_public: Optional[bool] = None
+    ticker: Optional[str] = None
+    yc_batch: Optional[str] = None
+    wikidata_id: Optional[str] = None
+    profile_match: Optional[str] = None  # domain | name | manual | none
+    # Last attempt, successful or not, so a company that yields nothing is not retried every run.
+    profile_refreshed_at: Optional[datetime] = None
+
+
+class JobCompanyFact(SQLModel, table=True):
+    """
+    One source's claim about one company field, so every profile value keeps its provenance and a
+    better source can win without erasing the others. UNIQUE(company_id, field, source): a source
+    holds one current value per field, so a refresh replaces it.
+    """
+    id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: int = Field(foreign_key="jobcompany.id", index=True)
+    field: str
+    value: str  # JSON text
+    source: str  # wikidata | yc | postings | hn
+    source_url: Optional[str] = None
+    as_of: Optional[datetime] = None  # date the fact describes, not when it was fetched
+    fetched_at: datetime = Field(default_factory=utcnow)
+
+    __table_args__ = (UniqueConstraint("company_id", "field", "source"),)
+
+
+class JobCompanyNews(SQLModel, table=True):
+    """
+    A news item about a company. UNIQUE(company_id, url): re-fetching a story updates it rather
+    than listing it twice.
+    """
+    id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: int = Field(foreign_key="jobcompany.id", index=True)
+    title: str
+    url: str
+    discussion_url: Optional[str] = None
+    source: str  # hn
+    published_at: datetime
+    points: Optional[int] = None
+    fetched_at: datetime = Field(default_factory=utcnow)
+
+    __table_args__ = (UniqueConstraint("company_id", "url"),)
+
+
+class JobCompanyStat(SQLModel, table=True):
+    """
+    Weekly open-posting count, the only hiring history available since postings keep just their
+    current state. UNIQUE(company_id, week_start): a second run in a week overwrites that week.
+    """
+    id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: int = Field(foreign_key="jobcompany.id", index=True)
+    week_start: str  # ISO date of that week's Monday
+    open_postings: int
+
+    __table_args__ = (UniqueConstraint("company_id", "week_start"),)
 
 
 class JobBoard(SQLModel, table=True):
