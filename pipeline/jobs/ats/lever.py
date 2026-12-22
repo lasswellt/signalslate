@@ -13,6 +13,8 @@ Design decisions:
   list_postings -> []); only a 404 or a malformed/non-list 2xx body is a routine "not found".
 - createdAt is epoch milliseconds; posted_at is normalized to an ISO 8601 UTC string so
   RawPosting.posted_at is a string across every adapter, not a mix of ints and strings.
+- descriptionPlain is only the intro; requirements live in lists[] and the closing text in
+  additionalPlain, so all three are joined or skill matching would miss most of the posting.
 """
 import re
 from datetime import datetime, timezone
@@ -33,6 +35,15 @@ def _epoch_ms_to_iso(value) -> Optional[str]:
     if not isinstance(value, (int, float)):
         return None
     return datetime.fromtimestamp(value / 1000, tz=timezone.utc).isoformat()
+
+
+def _full_description(posting: dict) -> str:
+    """The intro, each lists[] section (heading plus its HTML items) and the closing text."""
+    parts = [posting.get("descriptionPlain") or posting.get("description")]
+    for section in posting.get("lists") or []:
+        parts.extend((section.get("text"), section.get("content")))
+    parts.append(posting.get("additionalPlain"))
+    return "\n".join(part for part in parts if part)
 
 
 class LeverAdapter:
@@ -117,9 +128,12 @@ class LeverAdapter:
                     external_id=str(posting.get("id")),
                     title=posting.get("text") or "",
                     url=posting.get("hostedUrl") or "",
-                    description=posting.get("descriptionPlain") or posting.get("description") or "",
+                    description=_full_description(posting),
                     location=categories.get("location"),
                     posted_at=_epoch_ms_to_iso(posting.get("createdAt")),
+                    department=categories.get("team"),
+                    workplace_type=posting.get("workplaceType"),
+                    employment_type=categories.get("commitment"),
                 )
             )
         return postings

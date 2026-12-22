@@ -85,6 +85,10 @@ class RawPosting:
     remote: Optional[bool] = None
     comp_text: Optional[str] = None
     posted_at: Optional[str] = None
+    # Optional because only some ATS feeds expose them; None means "not reported", not "none".
+    department: Optional[str] = None
+    workplace_type: Optional[str] = None
+    employment_type: Optional[str] = None
 
 
 class AtsAdapter(Protocol):

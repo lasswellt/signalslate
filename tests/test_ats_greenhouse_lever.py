@@ -108,37 +108,59 @@ def test_greenhouse_probe_raises_on_unavailable(monkeypatch, sleeps):
 # --- greenhouse: list_postings -------------------------------------------------------------
 
 
+def greenhouse_job(**overrides):
+    """One job in the shape boards-api returns it with content=true."""
+    job = {
+        "id": 123,
+        "internal_job_id": 456,
+        "title": "Engineer",
+        "absolute_url": "https://job-boards.greenhouse.io/acme/jobs/123",
+        "location": {"name": "Remote"},
+        "content": "&lt;p&gt;Do stuff&lt;/p&gt;",
+        "first_published": "2026-08-01T09:00:00-04:00",
+        "updated_at": "2026-09-01T00:00:00-04:00",
+        "departments": [{"id": 1, "name": "Platform", "child_ids": [], "parent_id": None}],
+        "offices": [{"id": 2, "name": "Remote", "location": None}],
+    }
+    job.update(overrides)
+    return job
+
+
+def greenhouse_postings(monkeypatch, *jobs):
+    route(monkeypatch, sequence(FakeResponse(json_data={"jobs": list(jobs)})))
+    return greenhouse.adapter.list_postings("acme")
+
+
 def test_greenhouse_list_postings_maps_fields(monkeypatch, sleeps):
-    route(
-        monkeypatch,
-        sequence(
-            FakeResponse(
-                json_data={
-                    "jobs": [
-                        {
-                            "id": 123,
-                            "title": "Engineer",
-                            "absolute_url": "https://boards.greenhouse.io/acme/jobs/123",
-                            "location": {"name": "Remote"},
-                            "content": "<p>Do stuff</p>",
-                            "updated_at": "2026-09-01T00:00:00Z",
-                        }
-                    ]
-                }
-            )
-        ),
-    )
-    postings = greenhouse.adapter.list_postings("acme")
-    assert postings == [
+    assert greenhouse_postings(monkeypatch, greenhouse_job()) == [
         ats.RawPosting(
             external_id="123",
             title="Engineer",
-            url="https://boards.greenhouse.io/acme/jobs/123",
-            description="<p>Do stuff</p>",
+            url="https://job-boards.greenhouse.io/acme/jobs/123",
+            description="&lt;p&gt;Do stuff&lt;/p&gt;",
             location="Remote",
-            posted_at="2026-09-01T00:00:00Z",
+            posted_at="2026-08-01T09:00:00-04:00",
+            department="Platform",
         )
     ]
+
+
+def test_greenhouse_posted_at_prefers_first_published(monkeypatch, sleeps):
+    first, fallback = greenhouse_postings(
+        monkeypatch, greenhouse_job(), greenhouse_job(first_published=None)
+    )
+    assert first.posted_at == "2026-08-01T09:00:00-04:00"
+    assert fallback.posted_at == "2026-09-01T00:00:00-04:00"
+
+
+def test_greenhouse_department_from_departments(monkeypatch, sleeps):
+    two, none = greenhouse_postings(
+        monkeypatch,
+        greenhouse_job(departments=[{"id": 1, "name": "Platform"}, {"id": 3, "name": "Data"}]),
+        greenhouse_job(departments=[]),
+    )
+    assert two.department == "Platform, Data"
+    assert none.department is None
 
 
 def test_greenhouse_list_postings_returns_empty_on_404(monkeypatch, sleeps):
@@ -200,35 +222,70 @@ def test_lever_probe_raises_on_unavailable(monkeypatch, sleeps):
 # --- lever: list_postings ------------------------------------------------------------------
 
 
+def lever_posting(**overrides):
+    """One posting in the shape api.lever.co returns it with mode=json."""
+    posting = {
+        "id": "abc123",
+        "text": "Engineer",
+        "hostedUrl": "https://jobs.lever.co/acme/abc123",
+        "applyUrl": "https://jobs.lever.co/acme/abc123/apply",
+        "categories": {
+            "location": "Remote",
+            "team": "Platform",
+            "commitment": "Full-time",
+            "allLocations": ["Remote"],
+        },
+        "workplaceType": "remote",
+        "description": "<div>Intro</div>",
+        "descriptionPlain": "Intro",
+        "lists": [
+            {"text": "Requirements", "content": "<li>Python</li>"},
+            {"text": "Benefits", "content": "<li>PTO</li>"},
+        ],
+        "additional": "<div>Closing</div>",
+        "additionalPlain": "Closing",
+        "createdAt": 1_756_684_800_000,
+    }
+    posting.update(overrides)
+    return posting
+
+
+def lever_postings(monkeypatch, *postings):
+    route(monkeypatch, sequence(FakeResponse(json_data=list(postings))))
+    return lever.adapter.list_postings("acme")
+
+
 def test_lever_list_postings_maps_fields(monkeypatch, sleeps):
-    route(
-        monkeypatch,
-        sequence(
-            FakeResponse(
-                json_data=[
-                    {
-                        "id": "abc123",
-                        "text": "Engineer",
-                        "hostedUrl": "https://jobs.lever.co/acme/abc123",
-                        "categories": {"location": "Remote"},
-                        "descriptionPlain": "Do stuff",
-                        "createdAt": 1_756_684_800_000,
-                    }
-                ]
-            )
-        ),
-    )
-    postings = lever.adapter.list_postings("acme")
-    assert postings == [
+    assert lever_postings(monkeypatch, lever_posting(lists=[], additionalPlain="")) == [
         ats.RawPosting(
             external_id="abc123",
             title="Engineer",
             url="https://jobs.lever.co/acme/abc123",
-            description="Do stuff",
+            description="Intro",
             location="Remote",
             posted_at="2025-09-01T00:00:00+00:00",
+            department="Platform",
+            workplace_type="remote",
+            employment_type="Full-time",
         )
     ]
+
+
+def test_lever_description_includes_lists_and_additional(monkeypatch, sleeps):
+    (posting,) = lever_postings(monkeypatch, lever_posting())
+    assert posting.description == (
+        "Intro\nRequirements\n<li>Python</li>\nBenefits\n<li>PTO</li>\nClosing"
+    )
+
+
+def test_lever_workplace_and_commitment(monkeypatch, sleeps):
+    hybrid, bare = lever_postings(
+        monkeypatch,
+        lever_posting(workplaceType="hybrid", categories={"commitment": "Contract"}),
+        {"id": "x", "text": "Engineer", "categories": {}},
+    )
+    assert (hybrid.workplace_type, hybrid.employment_type) == ("hybrid", "Contract")
+    assert (bare.workplace_type, bare.employment_type, bare.department) == (None, None, None)
 
 
 def test_lever_list_postings_falls_back_to_html_description(monkeypatch, sleeps):

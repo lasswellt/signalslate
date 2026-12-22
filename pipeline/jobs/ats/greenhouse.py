@@ -5,7 +5,11 @@ Design decisions:
 
 - Uses Greenhouse's public, unauthenticated board API (boards-api.greenhouse.io), not the
   candidate-facing boards.greenhouse.io HTML pages, so list_postings() gets structured job data
-  (id/title/absolute_url/location/content/updated_at) instead of scraping HTML.
+  (id/title/absolute_url/location/departments/content/first_published) instead of scraping HTML.
+- content arrives as entity-escaped HTML and is passed through unchanged; unescaping belongs to the
+  HTML-to-text step, not the adapter.
+- posted_at prefers first_published, since updated_at moves on every edit and would make an old
+  posting look new; updated_at is only the fallback.
 - probe()/list_postings() route entirely through pipeline.jobs.ats.fetch_json() (never call
   requests directly) so tests stub the network at pipeline.jobs.ats.requests, matching
   tests/test_jobs_ats_base.py's convention, and so retry/backoff/Retry-After handling is shared.
@@ -109,6 +113,7 @@ class GreenhouseAdapter:
         postings = []
         for job in data.get("jobs") or []:
             location = job.get("location") or {}
+            departments = [d.get("name") for d in job.get("departments") or []]
             postings.append(
                 RawPosting(
                     external_id=str(job.get("id")),
@@ -116,7 +121,8 @@ class GreenhouseAdapter:
                     url=job.get("absolute_url") or "",
                     description=job.get("content") or "",
                     location=location.get("name"),
-                    posted_at=job.get("updated_at"),
+                    posted_at=job.get("first_published") or job.get("updated_at"),
+                    department=", ".join(name for name in departments if name) or None,
                 )
             )
         return postings
