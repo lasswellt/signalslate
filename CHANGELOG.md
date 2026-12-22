@@ -9,6 +9,21 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Saved-search company filters: industry, employee count, public or not, YC only, founded in or after, and whether to keep unknown details
 - Saved-search form controls for countries, employment type, ATS and minimum fit score (previously API only)
 
+### Changed
+- The board resolver asks every system for a guessed slug and keeps the board with the most open jobs, instead of the first that answers
+- Saved-search matches outside the profile's target roles are scored by the model instead of getting 0 from the title filter
+- The search preview counts the 5,000 newest open postings and says when older ones were left out
+- `Retry-After` waits are capped at 60 seconds
+- The skill "Hiring" is now "Talent Acquisition" and no longer matches hiring boilerplate; stored postings keep the old tag until their text changes
+
+### Fixed
+- A failure while matching saved searches no longer marks a polled board as failed
+- Two catalog imports can no longer run at once; a manual import during the daily one answers 409
+- Bare "Singapore", "Hong Kong" and "Luxembourg" locations get coordinates, so radius searches find them
+- Workday's relative dates ("Posted 5 Days Ago") are stored as posting dates
+- The "Internship" employment filter matches boards that say "Intern"
+- The board override dialog offers every supported system, not four
+
 ## [1.4.0] - 2026-12-22
 ### Added
 - Jobs saved searches: title, keyword, skill, place-with-radius, workplace, seniority, salary, age and exclusion filters, with preview, paged results, unseen markers and opt-in digest matches

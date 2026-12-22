@@ -610,7 +610,8 @@ values stay visible. The companies list also shows industry, employees and HQ.
 Posting stats are recomputed on every daily run for every company that is not muted, without any
 network request. The pay range covers open postings in the most common currency: the lowest and highest salary,
 or the 10th to 90th percentile once ten or more postings state one, so a single mis-parsed
-posting does not set the range. Remote policy needs at least 3 postings that state a workplace type, the share of
+posting does not set the range. Remote policy needs at least 3 postings that state a workplace type, and they must not be
+outnumbered by postings that state none; the share of
 old postings needs at least 5 open postings, and the trend compares with a weekly count at least 3
 weeks older.
 
