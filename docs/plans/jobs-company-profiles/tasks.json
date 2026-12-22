@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "jobs-company-profiles",
-  "updated": "2026-12-22T19:34:07Z",
+  "updated": "2026-12-22T19:37:13Z",
   "tasks": [
     {
       "id": "T-001",
@@ -243,11 +243,53 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T19:37:13Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "for t in test_domain_match_queries_all_url_variants test_several_domain_hits_pick_the_single_business_entity test_name_match_needs_exact_label_and_business_description test_ambiguous_name_is_no_match test_facts_from_entity_fixture test_headcount_uses_latest_dated_statement test_deprecated_statements_are_ignored test_listed_company_is_public_with_ticker test_lookup_failure_is_not_no_match test_failed_domain_lookup_does_not_try_name test_several_business_entities_for_one_domain_is_none test_any_website_value_can_confirm_a_name_match test_name_match_with_other_website_is_rejected_sentinel test_ended_listing_is_not_public test_ended_headquarters_is_skipped test_fetch_facts_failure_returns_none test_domain_query_asks_for_up_to_fifty_entities; do venv/bin/python -m pytest tests/test_jobs_company_wikidata.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 7853,
+            "tail": ".                                                                        [100%]\n1 passed, 17 deselected in 0.27s\n.                                                                        [100%]\n1 passed, 17 deselected in 0.25s\n.                                                                        [100%]\n1 passed, 17 deselected in 0.25s\n.                                                                        [100%]\n1 passed, 17 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 17 deselected in 0.25s\n.                                                                        [100%]\n1 passed, 17 deselected in 0.25s\n.                                                                        [100%]\n1 passed, 17 deselected in 0.28s\n.                                                                        [100%]\n1 passed, 17 deselected in 0.27s\n.                                                                        [100%]\n1 passed, 17 deselected in 0.25s\n.                                                                        [100%]\n1 passed, 17 deselected in 0.25s\n.                                                                        [100%]\n1 passed, 17 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 17 deselected in 0.27s\n.                                                                        [100%]\n1 passed, 17 deselected in 0.27s\n.                                                                        [100%]\n1 passed, 17 deselected in 0.25s\n.                                                                        [100%]\n1 passed, 17 deselected in 0.27s\n.                                                                        [100%]\n1 passed, 17 deselected in 0.27s\n.                                                                        [100%]\n1 passed, 17 deselected in 0.25s",
+            "recorded_at": "2026-12-22T19:37:13Z"
+          },
+          {
+            "cmd": "grep -q 'query.wikidata.org/sparql' pipeline/jobs/company/wikidata.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:37:13Z"
+          },
+          {
+            "cmd": "grep -q 'wbgetentities' pipeline/jobs/company/wikidata.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:37:13Z"
+          },
+          {
+            "cmd": "test -s tests/fixtures/jobs_company/wikidata_entity.json",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:37:13Z"
+          },
+          {
+            "cmd": "test -f pipeline/jobs/company/wikidata.py && ! grep -nE \"TODO|NotImplementedError|PLACEHOLDER|FIXME\" pipeline/jobs/company/wikidata.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:37:13Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "All HTTP through an injected fetch_fn defaulting to pipeline.jobs.ats.fetch_json (returns (data, status, error)); tests pass a fake fetch_fn, never the network. Shapes below were probed live on 2026-12-22.\nfind_entity(name, domain, fetch_fn=fetch_json) -> Optional[EntityMatch(qid, method)]:\n1. domain given: GET https://query.wikidata.org/sparql params {format: json, query: SELECT DISTINCT ?item WHERE { VALUES ?site { <8 URL variants> } ?item wdt:P856 ?site } LIMIT 5}; variants = http/https x bare/www x with/without trailing slash. Domain is validated against ^[a-z0-9.-]+$ before it goes into the query (reject anything else: it is interpolated into SPARQL). bindings[].item.value ends in the QID. Exactly one distinct item -> method 'domain'. (A CONTAINS filter timed out live; VALUES answers in under a second.)\n2. else name: GET https://www.wikidata.org/w/api.php params {action: wbsearchentities, search: name, language: en, type: item, limit: 5, format: json}; candidates .search[] {id, label, description}. Keep those whose label equals the name ignoring case and a trailing legal suffix (Inc, LLC, Ltd, Corp, GmbH, Co) AND whose description matches a business word (company, corporation, business, startup, firm, manufacturer, bank, retailer, software, platform, service, provider, airline, studio, agency). Exactly one -> method 'name'; zero or several -> None. Live: 'Stripe' returns the company plus a color band, a Gremlins character and a beetle family.\nfetch_facts(match, company_domain, fetch_fn) -> Optional[list[Fact]] (None = fetch failed; [] = nothing usable):\n- GET api.php {action: wbgetentities, ids: QID, props: claims|descriptions, languages: en, format: json}. Statement = claims[P][i]: rank, mainsnak.datavalue.value, qualifiers.\n- Skip rank 'deprecated'. Prefer rank 'preferred' when present.\n- P452 industry (item ids, all), P159 hq (first by rank), P17 country, P571 inception value.time '+2010-00-00T00:00:00Z' -> 2010 (month and day may be 00: parse the year only), P1128 employees value.amount '+8000' with qualifiers.P585[0].datavalue.value.time as as_of: take the statement with the latest P585 (undated ones only if none is dated), P414 exchange with qualifiers.P249[0].datavalue.value as ticker -> facts is_public=True, ticker, exchange. No P414 -> NO is_public fact (unknown is not private). P856 website (string). descriptions.en.value -> description.\n- Item ids -> one more call {action: wbgetentities, ids: 'Q1|Q2', props: labels, languages: en} -> entities[Q].labels.en.value. An id without an English label is dropped.\n- A name-matched entity whose P856 host differs from company_domain (when the company has one) is rejected: return [].\n- Every Fact gets source_url https://www.wikidata.org/wiki/<QID>.\nFixture: save a trimmed real wbgetentities response for Q7624104 (keep P31, P452, P159, P17, P571, P1128, P856, P112 and descriptions) fetched with curl and a generic User-Agent; add a small hand-built second entity in the test for the listed-company case (P414 + P249) and a deprecated statement.\n\nREVISION (plan review round 1; where this conflicts with the text above, this wins):\n- find_entity returns EntityLookup(status, qid=None, method=None) with status 'match' | 'none' | 'failed'. A request that fails (fetch_fn status not ok, or an unexpected body) gives 'failed', never 'none': the caller must be able to keep existing data during an outage (Wikidata answered 429 and 502 during review probes). When the domain lookup FAILED, do not try the name step.\n- The domain is normalized with company_host() before use; None -> skip the domain step.\n- Several entities for one website is common (apple.com returns five, including an app and a podcast). Among domain hits, fetch labels/descriptions (wbgetentities props labels|descriptions) and keep the ones passing the same label + business-description test as the name step; exactly one -> method 'domain'; otherwise status 'none' (do NOT fall through to the name step: the name is no better evidence than the site). One single domain hit is accepted as is.\n- Website cross-check for a name match: accept when ANY non-deprecated P856 value's company_host equals the company's host (P856 can have over 100 values). When the company has a domain and none matches, fetch_facts returns the sentinel REJECTED (distinct from [] and None) so the caller clears the match.\n- P414 listings: ignore statements whose qualifier P582 (end time) is in the past (live: Slack WORK ended 2021-07-20, Twitter TWTR ended 2022-10-27, Apple has an ended listing beside AAPL). Take exchange and ticker from a current statement (preferred rank first). If every listing has ended, emit no is_public, ticker or exchange fact. Apply the same P582 rule to P159 headquarters. A listing with no end date cannot be detected as ended; that limit goes in the README (T-014).\n- fetch_facts takes now=None for the end-date comparison.\n\nREVISION 2 (plan review round 2; wins over everything above):\n- SPARQL LIMIT is 50, not 5 (apple.com returned exactly five entities at LIMIT 5, so candidates may have been cut off); the label/description lookup takes up to 50 ids in one wbgetentities call.",
       "reuse": {
@@ -294,11 +336,46 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T19:35:25Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "for t in test_matches_by_website_host_ignoring_www_and_scheme test_no_host_gives_no_facts test_same_name_other_host_does_not_match test_facts_for_a_directory_row test_zero_team_size_gives_no_headcount test_directory_load_failure_returns_none test_malformed_rows_are_skipped test_inactive_company_gives_no_headcount test_host_on_two_rows_is_ambiguous; do venv/bin/python -m pytest tests/test_jobs_company_yc.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 4047,
+            "tail": ".                                                                        [100%]\n1 passed, 8 deselected in 0.27s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.25s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.29s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.25s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.25s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.27s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.25s",
+            "recorded_at": "2026-12-22T19:35:25Z"
+          },
+          {
+            "cmd": "grep -q 'yc-oss.github.io/api/companies/all.json' pipeline/jobs/company/yc.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:35:25Z"
+          },
+          {
+            "cmd": "grep -qE '^def load_directory\\(' pipeline/jobs/company/yc.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:35:25Z"
+          },
+          {
+            "cmd": "test -f pipeline/jobs/company/yc.py && ! grep -nE \"TODO|NotImplementedError|PLACEHOLDER|FIXME\" pipeline/jobs/company/yc.py",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:35:25Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "load_directory(fetch_fn=fetch_json) -> Optional[YcDirectory]: GET https://yc-oss.github.io/api/companies/all.json (live 2026-12-22: 11 MB, 6,423 rows, a JSON list). Loaded once per refresh run by the caller, never per company. Index rows by website host (lowercased, scheme and leading www. removed, path dropped) and by casefolded name; a name or host that appears on two rows is marked ambiguous and never matches. Rows that are not dicts or lack a name are skipped.\nRow keys used (verified live on the Stripe row): name, website ('http://stripe.com'), one_liner, team_size (7000), industry ('Fintech'), subindustry, tags (list), batch ('Summer 2009'), status ('Active'), stage ('Growth'), all_locations ('San Francisco, CA, USA'; several are separated by '; '), url (the ycombinator.com page).\nfacts_for(directory, name, domain) -> list[Fact]: host match first; name match only when the company has no domain and the name is unique in the directory; a company with a domain that differs from the row's host never matches by name. Facts: yc_batch, yc_status, yc_stage, yc_url, description (one_liner), industry (list: industry then subindustry when different, split a 'A -> B' subindustry on ' -> ' and keep the last part), tags, hq (first all_locations entry), website, headcount (team_size when an int > 0; no as_of). source_url = the row's url. Empty strings give no fact.\n\nREVISION (plan review round 1; where this conflicts with the text above, this wins):\n- NO name matching at all. Review joined the live directory with the board catalog: 809 boards match a unique YC name, many of them a different company (e.g. 'Sonar' the code-quality firm vs a 4-person YC 'Sonar'). facts_for(directory, host) takes one argument besides the directory: an already-normalized host (company_host). No host -> []. The caller decides which host to pass.\n- Index only by company_host(row['website']); a host on two rows is ambiguous and never matches.\n- headcount only when status is 'Active' or 'Public' (2,016 of 6,423 rows are Acquired or Inactive and their team_size is not current).",
       "reuse": {
@@ -341,11 +418,46 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T19:35:38Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "for t in test_open_postings_and_workplace_mix test_remote_policy_needs_three_known_postings test_salary_range_uses_most_common_currency test_top_skills_counts_across_postings test_closed_postings_and_muted_companies_are_ignored test_weekly_stat_is_upserted_once_per_week test_hiring_trend_compares_with_a_snapshot_at_least_three_weeks_old test_company_with_no_open_postings_drops_derived_facts test_stale_share_needs_five_open_postings; do venv/bin/python -m pytest tests/test_jobs_company_derived.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 4286,
+            "tail": ".                                                                        [100%]\n1 passed, 8 deselected in 0.29s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.29s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.28s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.29s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.27s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.29s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.27s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.27s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.27s",
+            "recorded_at": "2026-12-22T19:35:38Z"
+          },
+          {
+            "cmd": "grep -qE '^def derive_all\\(' pipeline/jobs/company/derived.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:35:38Z"
+          },
+          {
+            "cmd": "grep -q 'JobCompanyStat' pipeline/jobs/company/derived.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:35:38Z"
+          },
+          {
+            "cmd": "test -f pipeline/jobs/company/derived.py && ! grep -nE \"TODO|NotImplementedError|PLACEHOLDER|FIXME\" pipeline/jobs/company/derived.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:35:38Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "derive_all(session, now=None) -> DerivedSummary(companies, facts_written). One query for open postings (closed_at IS NULL) joined to board and company where company.status != 'muted'; group in Python; write per company with facts.replace_source(session, company_id, 'postings', facts). No network. Commits nothing (caller commits).\nFacts: open_postings (int). workplace_mix {remote, hybrid, onsite, unknown} from workplace_type, falling back to remote=True -> remote. remote_policy: among known postings (need >= 3): remote share >= 0.6 -> 'remote-first'; onsite share >= 0.6 -> 'on-site'; hybrid share >= 0.6 -> 'hybrid'; else 'mixed'. salary_range {min, max, currency, postings}: over postings with salary_min, in the most common salary_currency; min of salary_min, max of salary_max or salary_min. top_skills: up to 15 {name, count} from the skills column (JSON list text; bad JSON = no skills), count desc then name. top_locations: up to 10 {name, count} using city + country when present else the location string. departments: up to 10 {name, count}. stale_share: share (0..1, 2 decimals) of open postings whose posted_at (else first_seen) is more than 90 days before now, only with >= 5 open postings.\nJobCompanyStat: upsert (company_id, week_start = ISO date of now's Monday) with open_postings. hiring_trend {current, previous, previous_week, delta}: previous = the newest stat with week_start at least 21 days before this week's; no such row -> no fact.\nA company that had 'postings' facts and now has no open posting gets open_postings 0 and loses the rest (replace_source handles it), and a stat row of 0.\nJobPosting columns to read: see pipeline/db.py (workplace_type, remote, salary_min, salary_max, salary_currency, skills, city, country, location, department, posted_at, first_seen).",
       "reuse": {
@@ -392,11 +504,46 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T19:35:14Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "for t in test_only_stories_on_the_company_host_are_kept test_subdomain_stories_are_kept test_company_without_domain_gets_no_news_and_no_request test_store_news_upserts_by_url_and_keeps_newest_twenty test_non_http_url_and_missing_title_are_skipped test_fetch_failure_returns_none test_domain_is_normalized_before_query test_duplicate_urls_in_one_batch_are_merged; do venv/bin/python -m pytest tests/test_jobs_company_news.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 3823,
+            "tail": ".                                                                        [100%]\n1 passed, 7 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.25s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.31s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.27s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.29s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.26s",
+            "recorded_at": "2026-12-22T19:35:14Z"
+          },
+          {
+            "cmd": "grep -q 'hn.algolia.com/api/v1/search_by_date' pipeline/jobs/company/news.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:35:14Z"
+          },
+          {
+            "cmd": "grep -q 'restrictSearchableAttributes' pipeline/jobs/company/news.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:35:14Z"
+          },
+          {
+            "cmd": "test -f pipeline/jobs/company/news.py && ! grep -nE \"TODO|NotImplementedError|PLACEHOLDER|FIXME\" pipeline/jobs/company/news.py",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:35:14Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "fetch_news(domain, fetch_fn=fetch_json) -> Optional[list[NewsItem]] (None = request failed). No domain -> [] without a request: name queries are too ambiguous to trust.\nGET https://hn.algolia.com/api/v1/search_by_date params {query: <domain>, restrictSearchableAttributes: url, tags: story, numericFilters: points>=5, hitsPerPage: 20}. hits[] keys: title, url, created_at (ISO, Z), points, objectID.\nThe url search is fuzzy: live, query 'stripe.com' returned stripes.com stories. So keep a hit only when its URL host equals the domain or ends with '.' + domain (compare lowercased, leading www. removed). Skip hits without title or with a non-http(s) url. Title capped at 300 chars. discussion_url = https://news.ycombinator.com/item?id=<objectID> (objectID must be digits, else None).\nstore_news(session, company_id, items, now=None) -> int added: upsert on (company_id, url) (points and title refresh), then delete all but the newest 20 by published_at for that company. published_at stored as naive UTC like the rest of the schema (see how inventory.py stores posted_at).\nGDELT is deliberately not used: two spaced probe requests both answered 429 on 2026-12-22.\n\nREVISION (plan review round 1; where this conflicts with the text above, this wins):\n- Normalize the domain with company_host() (from pipeline/jobs/company/__init__.py, T-002) before querying and before the host comparison; None -> [] without a request.\n\nREVISION 2 (plan review round 2; wins over everything above):\n- One response can carry the same URL twice: merge duplicates within the batch (keep the higher points) before inserting, so UNIQUE(company_id, url) can never raise and roll back the company's whole refresh.",
       "reuse": {
