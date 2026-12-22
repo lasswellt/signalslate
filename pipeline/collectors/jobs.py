@@ -6,7 +6,7 @@ this collector only reads what a separate scheduled job already wrote to the dat
 pipeline/scheduler.py's jobs_refresh job on JOBS_REFRESH_CRON), which is why check_jobs() in
 pipeline.health can be a plain row count with no external dependency to fail.
 
-Three kinds of Item per digest window ([since, until), matching every other source's convention):
+Four kinds of Item per digest window ([since, until), matching every other source's convention):
 
 1. job_new: a JobPosting first seen in the window whose fit_score has cleared
    jobs_settings().score_threshold. score_threshold is a 0-1 fraction (JOBS_SCORE_THRESHOLD,
@@ -23,6 +23,11 @@ Three kinds of Item per digest window ([since, until), matching every other sour
    change (out of this task's scope — pipeline/db.py is not in SCOPE_FILES). Tracking every status
    transition (queued -> in_progress -> withdrawn/rejected/offer) would need a new timestamp
    column added to JobApplication in a later task.
+4. job_match: a JobSearchMatch first matched in the window by a saved search with notify on, for a
+   posting that is still open and not already in this run as job_new. One item per posting, even
+   when several searches match it. Each search contributes at most _MATCHES_PER_SEARCH items,
+   newest first, plus one job_match_summary item counting the rest, so a new broad search cannot
+   flood the digest.
 
 external_id is stable across an unchanged event (job_new/application_update key off the row's own
 id, which never gets reassigned) while staying distinct across genuinely different events on the
@@ -39,14 +44,24 @@ per-row isolation: one bad row must not cost every other item in the run.
 import logging
 from datetime import datetime
 
+from sqlalchemy import func
 from sqlmodel import col, select
 
 from pipeline import db
 from pipeline.collectors import CollectionResult, Item
-from pipeline.db import JobApplication, JobBoard, JobCompany, JobPosting
+from pipeline.db import (
+    JobApplication,
+    JobBoard,
+    JobCompany,
+    JobPosting,
+    JobSavedSearch,
+    JobSearchMatch,
+)
 from pipeline.jobs import jobs_settings
 
 _log = logging.getLogger(__name__)
+
+_MATCHES_PER_SEARCH = 10
 
 
 def _company_by_board(session: "db.Session", board_ids: set[int]) -> dict[int, str]:
@@ -62,10 +77,84 @@ def _company_by_board(session: "db.Session", board_ids: set[int]) -> dict[int, s
     return {board.id: companies.get(board.company_id, "") for board in boards if board.id is not None}
 
 
+def _notify_matches(
+    session: "db.Session", since: datetime, until: datetime
+) -> list[tuple[JobSearchMatch, JobSavedSearch, JobPosting]]:
+    """Open postings first matched in the window by a notify search, newest first."""
+    return list(session.exec(
+        select(JobSearchMatch, JobSavedSearch, JobPosting)
+        .join(JobSavedSearch, col(JobSavedSearch.id) == JobSearchMatch.search_id)
+        .join(JobPosting, col(JobPosting.id) == JobSearchMatch.posting_id)
+        .where(
+            col(JobSavedSearch.notify).is_(True),
+            col(JobPosting.closed_at).is_(None),
+            col(JobSearchMatch.first_matched_at) >= since,
+            col(JobSearchMatch.first_matched_at) < until,
+        )
+        # One matching pass stamps every row alike, so posting age breaks the tie.
+        .order_by(
+            col(JobSearchMatch.first_matched_at).desc(),
+            func.coalesce(JobPosting.posted_at, JobPosting.first_seen).desc(),
+            col(JobPosting.id).desc(),
+        )
+    ).all())
+
+
+def _match_items(
+    matches: list[tuple[JobSearchMatch, JobSavedSearch, JobPosting]],
+    company_by_board: dict[int, str],
+    already_emitted: set[int],
+) -> list[Item]:
+    """job_match items, capped per search, then one job_match_summary per overflowing search."""
+    by_search: dict[int, list[tuple[JobSearchMatch, JobSavedSearch, JobPosting]]] = {}
+    for row in matches:
+        by_search.setdefault(row[0].search_id, []).append(row)
+
+    items: list[Item] = []
+    emitted = set(already_emitted)
+    for search_id in sorted(by_search):
+        fresh = [row for row in by_search[search_id] if row[2].id not in emitted]
+        for match, search, posting in fresh[:_MATCHES_PER_SEARCH]:
+            emitted.add(posting.id)
+            items.append(Item(
+                item_type="job_match",
+                external_id=f"job_match:{posting.id}",
+                occurred_at=match.first_matched_at,
+                payload={
+                    "posting_id": posting.id,
+                    "title": posting.title,
+                    "company": company_by_board.get(posting.board_id, ""),
+                    "search_id": search_id,
+                    "search": search.name,
+                    "apply_url": posting.apply_url,
+                },
+            ))
+
+    # Counted after every search has emitted: a later search may have shown an earlier one's overflow.
+    for search_id in sorted(by_search):
+        left = [row for row in by_search[search_id] if row[2].id not in emitted]
+        if not left:
+            continue
+        match, search, _ = left[0]
+        items.append(Item(
+            item_type="job_match_summary",
+            # The timestamp keeps a later batch from being deduped against this one.
+            external_id=f"job_match_summary:{search_id}:{match.first_matched_at.isoformat()}",
+            occurred_at=match.first_matched_at,
+            payload={
+                "title": f"{len(left)} more new matches for {search.name}",
+                "search_id": search_id,
+                "search": search.name,
+                "remaining": len(left),
+            },
+        ))
+    return items
+
+
 def collect_jobs(since: datetime, until: datetime) -> CollectionResult:
     """
-    Reads JobPosting/JobApplication state for job_new, job_closed and application_update events in
-    [since, until) — see module docstring for the three event kinds and their windowing.
+    Reads JobPosting/JobApplication state for job_new, job_closed, application_update and job_match events in
+    [since, until) — see module docstring for the event kinds and their windowing.
 
     Args:
         since: Start of the collection window (inclusive), naive UTC.
@@ -126,7 +215,10 @@ def collect_jobs(since: datetime, until: datetime) -> CollectionResult:
                     if posting.id is not None:
                         postings_by_id[posting.id] = posting
 
+            matches = _notify_matches(session, since, until)
+
             board_ids = {posting.board_id for posting in postings_by_id.values()}
+            board_ids |= {posting.board_id for _, _, posting in matches}
             company_by_board = _company_by_board(session, board_ids)
 
             for posting in new_postings:
@@ -186,6 +278,9 @@ def collect_jobs(since: datetime, until: datetime) -> CollectionResult:
                         "status": "submitted",
                     },
                 ))
+
+            high_fit_ids = {item.payload["posting_id"] for item in items if item.item_type == "job_new"}
+            items.extend(_match_items(matches, company_by_board, high_fit_ids))
     except Exception as exc:  # noqa: BLE001 — a broken session must degrade, never crash the run
         _log.warning("jobs collector: session error: %s", type(exc).__name__)
         return CollectionResult("jobs", "error", type(exc).__name__)
