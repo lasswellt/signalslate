@@ -11,6 +11,7 @@ from api.routers import (
     domain_buy,
     domains,
     job_apply,
+    job_search,
     jobs,
     oauth,
     packages,
@@ -126,6 +127,7 @@ app.include_router(oauth.router, prefix="/api")
 # job_apply ahead of jobs: both declare /jobs* paths (different sub-paths, so there is no actual
 # collision today), but job_apply is registered first per this task's precautionary ordering.
 app.include_router(job_apply.router, prefix="/api")
+app.include_router(job_search.router, prefix="/api")
 app.include_router(jobs.router, prefix="/api")
 
 

@@ -1,0 +1,260 @@
+"""
+Saved-search routes: CRUD, run now, paged results and mark-seen over pipeline.jobs.search_store.
+
+Design decisions:
+
+- Creating or editing a search rematches it in the same request, so it lists stored postings at
+  once instead of staying empty until the next daily run.
+- Match and unseen counts skip closed postings, the same as the results page: search_store keeps
+  their match rows so a reopened posting does not come back as new.
+"""
+import json
+from typing import Annotated, Literal, Optional
+
+from fastapi import APIRouter, Query, Response
+from pydantic import BaseModel, ConfigDict, StringConstraints
+from sqlalchemy import func
+from sqlmodel import Session, col, select
+
+from api.errors import coded
+from api.serialize import iso_z
+from pipeline import db
+from pipeline.clock import utcnow
+from pipeline.db import JobBoard, JobCompany, JobPosting, JobSavedSearch, JobSearchMatch
+from pipeline.jobs.search import JobSearchFilters
+from pipeline.jobs.search_store import (
+    MAX_RESULTS_PAGE,
+    delete_search,
+    mark_seen,
+    rematch_search,
+    search_results,
+)
+
+router = APIRouter(tags=["job-search"])
+
+
+class SavedSearchBody(BaseModel):
+    """The whole editable search: PUT replaces it, so an omitted field returns to its default."""
+    model_config = ConfigDict(extra="forbid")
+
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+    filters: JobSearchFilters = JobSearchFilters()
+    enabled: bool = True
+    notify: bool = False
+
+
+class SavedSearchOut(BaseModel):
+    id: int
+    name: str
+    filters: dict
+    enabled: bool
+    notify: bool
+    created_at: Optional[str]
+    updated_at: Optional[str]
+    last_run_at: Optional[str]
+    match_count: int
+    unseen_count: int
+
+
+class SearchRunOut(BaseModel):
+    added: int
+    removed: int
+    failed: int
+
+
+class SearchResultOut(BaseModel):
+    id: int  # the posting's id
+    title: str
+    company_name: str
+    ats_kind: str
+    location: Optional[str]
+    remote: Optional[bool]
+    workplace_type: Optional[str]
+    employment_type: Optional[str]
+    seniority: Optional[str]
+    department: Optional[str]
+    country: Optional[str]
+    city: Optional[str]
+    comp_text: Optional[str]
+    salary_min: Optional[int]
+    salary_max: Optional[int]
+    salary_currency: Optional[str]
+    salary_period: Optional[str]
+    skills: list[str]
+    apply_url: str
+    posted_at: Optional[str]
+    first_seen: Optional[str]
+    fit_score: Optional[int]
+    fit_reason: Optional[str]
+    first_matched_at: Optional[str]
+    seen_at: Optional[str]
+
+
+class SearchResultsOut(BaseModel):
+    items: list[SearchResultOut]
+    total: int
+    page: int
+    page_size: int
+
+
+class MarkSeenBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    posting_ids: Optional[list[int]] = None  # None marks every match of the search
+
+
+class MarkSeenOut(BaseModel):
+    marked: int
+
+
+def _require(session: Session, search_id: int) -> JobSavedSearch:
+    search = session.get(JobSavedSearch, search_id)
+    if search is None:
+        raise coded(404, "search_not_found", "No such saved search")
+    return search
+
+
+def _counts(session: Session) -> dict[int, tuple[int, int]]:
+    """search id -> (open matches, unseen open matches). count(seen_at) counts only the seen ones."""
+    statement = (
+        select(
+            JobSearchMatch.search_id,
+            func.count(),
+            func.count() - func.count(col(JobSearchMatch.seen_at)),
+        )
+        .join(JobPosting, col(JobPosting.id) == JobSearchMatch.posting_id)
+        .where(col(JobPosting.closed_at).is_(None))
+        .group_by(col(JobSearchMatch.search_id))
+    )
+    return {search_id: (matches, unseen) for search_id, matches, unseen in session.exec(statement)}
+
+
+def _search_out(search: JobSavedSearch, counts: dict[int, tuple[int, int]]) -> SavedSearchOut:
+    assert search.id is not None  # loaded from the DB
+    matches, unseen = counts.get(search.id, (0, 0))
+    return SavedSearchOut(
+        id=search.id,
+        name=search.name,
+        filters=json.loads(search.filters),
+        enabled=search.enabled,
+        notify=search.notify,
+        created_at=iso_z(search.created_at),
+        updated_at=iso_z(search.updated_at),
+        last_run_at=iso_z(search.last_run_at),
+        match_count=matches,
+        unseen_count=unseen,
+    )
+
+
+def _result_out(
+    match: JobSearchMatch, posting: JobPosting, board: JobBoard, company: JobCompany
+) -> SearchResultOut:
+    assert posting.id is not None  # loaded from the DB
+    return SearchResultOut(
+        id=posting.id,
+        title=posting.title,
+        company_name=company.name,
+        ats_kind=board.ats_kind,
+        location=posting.location,
+        remote=posting.remote,
+        workplace_type=posting.workplace_type,
+        employment_type=posting.employment_type,
+        seniority=posting.seniority,
+        department=posting.department,
+        country=posting.country,
+        city=posting.city,
+        comp_text=posting.comp_text,
+        salary_min=posting.salary_min,
+        salary_max=posting.salary_max,
+        salary_currency=posting.salary_currency,
+        salary_period=posting.salary_period,
+        skills=json.loads(posting.skills) if posting.skills else [],
+        apply_url=posting.apply_url,
+        posted_at=iso_z(posting.posted_at),
+        first_seen=iso_z(posting.first_seen),
+        fit_score=posting.fit_score,
+        fit_reason=posting.fit_reason,
+        first_matched_at=iso_z(match.first_matched_at),
+        seen_at=iso_z(match.seen_at),
+    )
+
+
+@router.get("/jobs/searches", response_model=list[SavedSearchOut])
+def list_searches() -> list[SavedSearchOut]:
+    with db.get_session() as session:
+        counts = _counts(session)
+        searches = session.exec(select(JobSavedSearch).order_by(col(JobSavedSearch.id))).all()
+        return [_search_out(search, counts) for search in searches]
+
+
+@router.post("/jobs/searches", status_code=201, response_model=SavedSearchOut)
+def create_search(body: SavedSearchBody) -> SavedSearchOut:
+    with db.get_session() as session:
+        search = JobSavedSearch(
+            name=body.name,
+            filters=body.filters.model_dump_json(),
+            enabled=body.enabled,
+            notify=body.notify,
+        )
+        session.add(search)
+        session.commit()
+        rematch_search(session, search)
+        return _search_out(search, _counts(session))
+
+
+@router.get("/jobs/searches/{id}", response_model=SavedSearchOut)
+def get_search(id: int) -> SavedSearchOut:
+    with db.get_session() as session:
+        return _search_out(_require(session, id), _counts(session))
+
+
+@router.put("/jobs/searches/{id}", response_model=SavedSearchOut)
+def update_search(id: int, body: SavedSearchBody) -> SavedSearchOut:
+    with db.get_session() as session:
+        search = _require(session, id)
+        search.name = body.name
+        search.filters = body.filters.model_dump_json()
+        search.enabled = body.enabled
+        search.notify = body.notify
+        search.updated_at = utcnow()
+        session.add(search)
+        session.commit()
+        rematch_search(session, search)
+        return _search_out(search, _counts(session))
+
+
+@router.delete("/jobs/searches/{id}", status_code=204, response_class=Response)
+def remove_search(id: int) -> None:
+    with db.get_session() as session:
+        if not delete_search(session, id):
+            raise coded(404, "search_not_found", "No such saved search")
+
+
+@router.post("/jobs/searches/{id}/run", response_model=SearchRunOut)
+def run_search(id: int) -> SearchRunOut:
+    with db.get_session() as session:
+        summary = rematch_search(session, _require(session, id))
+        return SearchRunOut(added=summary.added, removed=summary.removed, failed=summary.failed)
+
+
+@router.get("/jobs/searches/{id}/results", response_model=SearchResultsOut)
+def list_results(
+    id: int,
+    page: int = Query(1, ge=1, le=1_000_000),  # bounded so the SQL OFFSET cannot overflow
+    page_size: int = Query(50, ge=1, le=MAX_RESULTS_PAGE),
+    sort: Literal["posted", "first_matched", "fit", "salary"] = "posted",
+    unseen: bool = False,
+) -> SearchResultsOut:
+    with db.get_session() as session:
+        _require(session, id)
+        rows, total = search_results(session, id, page, page_size, sort, unseen)
+        return SearchResultsOut(
+            items=[_result_out(*row) for row in rows], total=total, page=page, page_size=page_size
+        )
+
+
+@router.post("/jobs/searches/{id}/seen", response_model=MarkSeenOut)
+def mark_search_seen(id: int, body: Optional[MarkSeenBody] = None) -> MarkSeenOut:
+    with db.get_session() as session:
+        _require(session, id)
+        return MarkSeenOut(marked=mark_seen(session, id, body.posting_ids if body else None))
