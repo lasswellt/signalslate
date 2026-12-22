@@ -370,6 +370,8 @@ def import_board_catalog() -> CatalogImportOut:
         raise coded(
             504, "catalog_import_timeout", "Import is still running; check the catalog later"
         )
+    if summary.skipped_reason:
+        raise coded(409, "catalog_import_running", "The daily run is importing the catalog now; try again shortly")
     return CatalogImportOut.model_validate(summary, from_attributes=True)
 
 

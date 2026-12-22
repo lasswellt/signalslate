@@ -348,7 +348,10 @@
         <q-btn flat no-caps color="primary" label="Retry" data-testid="job-search-preview-retry" @click="runPreview" />
       </div>
       <div v-else-if="total === 0">No matching jobs. Try removing or widening a filter.</div>
-      <div v-else class="num">{{ total }} matching {{ total === 1 ? 'job' : 'jobs' }}</div>
+      <div v-else class="num">
+        {{ total }} matching {{ total === 1 ? 'job' : 'jobs' }}
+        <span v-if="capped" data-testid="job-search-match-capped">among the newest postings; older ones were not counted</span>
+      </div>
     </div>
   </div>
 </template>
@@ -603,6 +606,7 @@ function removePlace(index: number) {
 
 const total = ref(0)
 const previewLoading = ref(true)
+const capped = ref(false)
 const previewFailed = ref(false)
 let previewTimer: ReturnType<typeof setTimeout> | undefined
 let previewRequest = 0
@@ -614,7 +618,10 @@ async function runPreview() {
   try {
     const preview = await api.previewSearch(props.modelValue)
     // A slow response for older filters must not overwrite a newer count.
-    if (current === previewRequest) total.value = preview.total
+    if (current === previewRequest) {
+      total.value = preview.total
+      capped.value = preview.capped === true
+    }
   } catch {
     if (current === previewRequest) previewFailed.value = true
   } finally {

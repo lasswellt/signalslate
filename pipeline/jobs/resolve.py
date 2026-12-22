@@ -100,9 +100,9 @@ def probe_slugs(company: JobCompany) -> Optional[ResolveResult]:
         company: The company to guess slugs for (uses its name and, if set, domain).
 
     Returns:
-        A ResolveResult(resolved_by="slug_probe") for the first accepted hit — confidence 0.9 when
-        the adapter's own returned company_name loosely matches company.name, 0.7 when the adapter
-        returns no company_name to check at all — or None once every candidate/kind combination
+        A ResolveResult(resolved_by="slug_probe"): the first hit whose returned company_name
+        loosely matches company.name (confidence 0.9); else, once every kind has been tried for
+        that slug, the first hit that returned no company_name to check (confidence 0.7) — or None once every candidate/kind combination
         (capped at _MAX_SLUG_PROBES) has been tried without an accepted hit. A hit whose returned
         company_name does NOT loosely match company.name is rejected (not returned, not counted as
         a miss that stops the search) as a likely false positive.
@@ -111,11 +111,15 @@ def probe_slugs(company: JobCompany) -> Optional[ResolveResult]:
     if not candidates:
         return None
 
+    # A board that names its company settles it. One that does not (Greenhouse, Lever) may belong
+    # to anyone who took the slug first, so it only wins when no other system has the same slug
+    # under the company's own name.
+    fallback: Optional[ResolveResult] = None
     attempts = 0
     for slug in candidates:
         for kind in _SLUG_PROBE_KINDS:
             if attempts >= _MAX_SLUG_PROBES:
-                return None
+                return fallback
             attempts += 1
             adapter = get_adapter(kind)
             try:
@@ -129,15 +133,21 @@ def probe_slugs(company: JobCompany) -> Optional[ResolveResult]:
             if info.company_name:
                 if not _names_loosely_match(info.company_name, company.name):
                     continue
-                confidence = _SLUG_PROBE_CONFIDENCE_NAME_CONFIRMED
-            else:
-                confidence = _SLUG_PROBE_CONFIDENCE_UNCONFIRMED
-            return ResolveResult(
-                ats_kind=kind,
-                board_id=info.board_id,
-                resolved_by="slug_probe",
-                confidence=confidence,
-            )
+                return ResolveResult(
+                    ats_kind=kind,
+                    board_id=info.board_id,
+                    resolved_by="slug_probe",
+                    confidence=_SLUG_PROBE_CONFIDENCE_NAME_CONFIRMED,
+                )
+            if fallback is None:
+                fallback = ResolveResult(
+                    ats_kind=kind,
+                    board_id=info.board_id,
+                    resolved_by="slug_probe",
+                    confidence=_SLUG_PROBE_CONFIDENCE_UNCONFIRMED,
+                )
+        if fallback is not None:
+            return fallback
     return None
 
 

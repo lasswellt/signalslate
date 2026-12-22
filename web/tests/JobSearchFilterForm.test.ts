@@ -61,7 +61,7 @@ beforeEach(() => {
     if (path === '/api/jobs/searches/preview') {
       const body = (typeof options.body === 'string' ? JSON.parse(options.body) : options.body) as JobSearchFilters
       previews.push(body)
-      return { items: [], total: body.title_any.length ? 3 : 12 }
+      return { items: [], total: body.title_any.length ? 3 : 12, capped: body.yc_only === true }
     }
     throw new Error(`unexpected request: ${path}`)
   })
@@ -220,6 +220,11 @@ describe('JobSearchFilterForm', () => {
     await mounted.setProps({ modelValue: filters({ headcount_min: 100, yc_only: true }) })
     await flushPromises()
     expect(mounted.find('[data-testid="filter-headcount-error"]').exists()).toBe(true)
+  })
+
+  it('says when only the newest postings were counted', async () => {
+    const { mounted } = await mountForm(filters({ yc_only: true }))
+    await vi.waitFor(() => expect(mounted.find('[data-testid="job-search-match-capped"]').exists()).toBe(true))
   })
 
   it('round-trips the company toggles', async () => {

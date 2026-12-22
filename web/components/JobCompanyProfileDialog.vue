@@ -20,7 +20,7 @@
             <div v-else-if="profile.company.domain">{{ profile.company.domain }}</div>
             <div v-if="description" data-testid="company-description">{{ description }}</div>
             <div class="text-caption text-grey-7" data-testid="company-refreshed">
-              {{ profile.refreshed_at ? `Refreshed ${formatDate(profile.refreshed_at)}` : 'Not looked up yet' }}
+              {{ refreshedText }}
             </div>
           </div>
 
@@ -112,6 +112,16 @@
               :loading="busy === 'set'"
               :disable="busy !== null"
               data-testid="company-set-match"
+            />
+            <q-btn
+              v-if="profile.match.wikidata_id && profile.match.method !== 'name'"
+              flat
+              no-caps
+              label="Remove match"
+              :loading="busy === 'remove'"
+              :disable="busy !== null"
+              data-testid="company-remove-match"
+              @click="removeMatch"
             />
           </q-form>
 
@@ -350,6 +360,11 @@ const news = computed(() =>
     ].filter(Boolean).join(' · '),
   })),
 )
+
+const refreshedText = computed(() => {
+  if (profile.value?.refreshed_at) return `Refreshed ${formatDate(profile.value.refreshed_at)}`
+  return profile.value?.looked_up ? 'Looked up. No matching company record was found.' : 'Not looked up yet'
+})
 
 const isEmpty = computed(
   () => !!profile.value && Object.keys(profile.value.fields).length === 0 && profile.value.news.length === 0,

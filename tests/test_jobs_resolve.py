@@ -366,3 +366,15 @@ def test_resolve_company_slug_probe_wins_over_html(monkeypatch):
 
     result = resolve.resolve_company(_company(domain="acme.com"))
     assert result.resolved_by == "slug_probe"
+
+
+def test_probe_slugs_prefers_a_board_that_names_the_company(monkeypatch):
+    # Someone else's Greenhouse board can sit on the same slug as the company's own Ashby board.
+    monkeypatch.setattr(resolve, "slug_candidates", lambda name, domain: ["acme"])
+    monkeypatch.setattr(resolve, "_SLUG_PROBE_KINDS", ("greenhouse", "ashby"))
+    answers = {"greenhouse": BoardInfo(board_id="acme"), "ashby": BoardInfo(board_id="acme", company_name="Acme")}
+    monkeypatch.setattr(resolve, "get_adapter", lambda kind: type("A", (), {"probe": lambda self, slug: answers[kind]})())
+
+    result = resolve.probe_slugs(_company(name="Acme"))
+
+    assert (result.ats_kind, result.confidence) == ("ashby", 0.9)

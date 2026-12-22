@@ -393,3 +393,22 @@ def test_removed_match_rematches_before_the_refresh(client, web, monkeypatch):
     _put_match(client, company_id, None)
 
     assert points[0] == 0
+
+
+def test_profile_says_whether_the_sources_were_ever_asked(client, web):
+    company_id = _company()
+    assert _profile(client, company_id)["looked_up"] is False
+
+    response = client.post(f"/api/jobs/companies/{company_id}/profile/refresh")
+
+    assert response.json()["looked_up"] is True
+    assert response.json()["refreshed_at"] is None  # asked, and nothing was found
+
+
+def test_yc_directory_is_downloaded_once_for_several_refreshes(client, web):
+    company_id = _company(domain="acme.example")
+
+    for _ in range(3):
+        client.post(f"/api/jobs/companies/{company_id}/profile/refresh")
+
+    assert sum("yc-oss" in url for url in web.calls) == 1

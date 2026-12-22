@@ -18,7 +18,7 @@ def test_cpp_csharp_dotnet_nodejs():
 def test_short_names_need_context():
     assert extract_skills("Python, Go, R, and SQL") == ["Go", "Python", "R", "SQL"]
     assert extract_skills("Experience with Go.") == ["Go"]
-    assert extract_skills("Hiring a Go developer") == ["Go", "Hiring"]
+    assert extract_skills("Hiring a Go developer") == ["Go"]
     for text in (
         "Go ahead and apply",
         "You will go, then report",

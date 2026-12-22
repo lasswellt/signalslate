@@ -2,6 +2,7 @@
 Company stats derived from stored job postings, plus a weekly open-job snapshot for the hiring
 trend. No network: everything comes from rows the pollers already wrote.
 """
+import re
 import json
 import logging
 from collections import Counter
@@ -48,7 +49,9 @@ def _workplace(row: Any) -> str:
 
 def _remote_policy(mix: dict[str, int]) -> Optional[str]:
     known = mix["remote"] + mix["hybrid"] + mix["onsite"]
-    if known < _MIN_KNOWN_WORKPLACE:
+    # Postings that say nothing are mostly office jobs nobody labeled: when they are the majority,
+    # the few labeled "remote" say little about the company.
+    if known < _MIN_KNOWN_WORKPLACE or known < mix["unknown"]:
         return None
     for kind, policy in (("remote", "remote-first"), ("onsite", "on-site"), ("hybrid", "hybrid")):
         if mix[kind] / known >= _DOMINANT_SHARE:
@@ -102,6 +105,23 @@ def _names(values: Iterable[Optional[str]]) -> Counter:
     return Counter(value.strip() for value in values if value and value.strip())
 
 
+_NUMBERED = re.compile(r"^\d{3,}\s*[-:]?\s+(?=\S)")
+
+
+def _departments(names: Iterable[Optional[str]]) -> Counter:
+    """Department counts. Some boards put a cost-center number in front of every name ("1185
+    Account Executives"); it is dropped only when most of the company's departments carry one, so
+    a lone "2024 Interns" keeps its year."""
+    counted = _names(names)
+    numbered = [name for name in counted if _NUMBERED.match(name)]
+    if len(numbered) < 3 or len(numbered) * 2 < len(counted):
+        return counted
+    cleaned: Counter = Counter()
+    for name, count in counted.items():
+        cleaned[_NUMBERED.sub("", name)] += count
+    return cleaned
+
+
 def _posting_facts(rows: list[Any], now: datetime) -> list[Fact]:
     if not rows:
         return [Fact("open_postings", 0)]
@@ -119,7 +139,7 @@ def _posting_facts(rows: list[Any], now: datetime) -> list[Fact]:
         "salary_range": _salary_range(rows),
         "top_skills": _ranked(skills, 15),
         "top_locations": _ranked(_names(_place(row) for row in rows), 10),
-        "departments": _ranked(_names(row.department for row in rows), 10),
+        "departments": _ranked(_departments(row.department for row in rows), 10),
     }
     if len(rows) >= _MIN_POSTINGS_FOR_STALE:
         stale = sum(1 for row in rows if now - (row.posted_at or row.first_seen) > _STALE_AFTER)

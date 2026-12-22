@@ -126,6 +126,7 @@ export interface JobSearchMarkSeenOut {
 export interface JobSearchPreview {
   items: JobSearchResult[] // newest first; first_matched_at and seen_at are always null
   total: number
+  capped?: boolean // only the newest postings were checked, so total may be too low
 }
 
 export interface JobSearchPlace {

@@ -228,3 +228,19 @@ def test_weekly_counts_older_than_a_year_are_dropped():
         session.commit()
 
         assert session.exec(select(JobCompanyStat.week_start)).all() == ["2026-06-01"]
+
+
+def test_remote_policy_needs_most_postings_to_state_a_workplace():
+    from pipeline.jobs.company.derived import _remote_policy
+
+    assert _remote_policy({"remote": 112, "hybrid": 2, "onsite": 0, "unknown": 614}) is None
+    assert _remote_policy({"remote": 112, "hybrid": 2, "onsite": 0, "unknown": 20}) == "remote-first"
+
+
+def test_department_names_lose_a_cost_center_prefix_only_when_most_have_one():
+    from pipeline.jobs.company.derived import _departments
+
+    numbered = _departments(["1185 Sales (EMEA)", "1195 Sales (APAC)", "8811 Product Design", "Legal"])
+    assert set(numbered) == {"Sales (EMEA)", "Sales (APAC)", "Product Design", "Legal"}
+
+    assert set(_departments(["2024 Interns", "Engineering", "Sales"])) == {"2024 Interns", "Engineering", "Sales"}

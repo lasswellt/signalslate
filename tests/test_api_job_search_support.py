@@ -173,3 +173,16 @@ def test_catalog_import_adds_rows(client, monkeypatch):
     assert response.json() == {"added": 1, "updated": 0, "skipped": 1, "failed_kinds": []}
     with db.get_session() as session:
         assert [row.slug for row in session.exec(select(JobBoardCatalog))] == ["acme"]
+
+
+def test_catalog_import_says_when_another_import_is_running(client, monkeypatch):
+    from pipeline.jobs import catalog
+
+    assert catalog._import_lock.acquire(blocking=False)
+    try:
+        response = client.post("/api/jobs/catalog/import", json={})
+    finally:
+        catalog._import_lock.release()
+
+    assert response.status_code == 409
+    assert "catalog_import_running" in response.text

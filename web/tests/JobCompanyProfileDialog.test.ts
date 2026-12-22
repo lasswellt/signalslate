@@ -132,6 +132,21 @@ describe('company profile', () => {
     expect($('company-name-warning')?.textContent).toContain('Matched by name only.')
   })
 
+  it('says so when a lookup found nothing', async () => {
+    current = profile({ fields: {}, refreshed_at: null, looked_up: true, match: { method: null, wikidata_id: null } })
+    await mountDialog()
+    expect($('company-refreshed')?.textContent).toContain('No matching company record was found')
+    expect($('company-remove-match')).toBeNull()
+  })
+
+  it('removes a match that was not made by name', async () => {
+    await mountDialog()
+    current = profile({ match: { method: 'none', wikidata_id: null } })
+    await click('company-remove-match')
+    expect(calls.at(-1)?.body).toEqual({ wikidata_id: null })
+    expect($('company-remove-match')).toBeNull()
+  })
+
   it('removes the match', async () => {
     current = profile({ match: { method: 'name', wikidata_id: 'Q1' } })
     const wrapper = await mountDialog()

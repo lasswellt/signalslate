@@ -12,6 +12,7 @@ Design decisions:
 - Both mutations rematch every saved search, since searches filter on the company columns.
 """
 import logging
+import time
 from datetime import datetime
 from typing import Annotated, Any, Optional
 
@@ -88,6 +89,7 @@ class CompanyProfileOut(BaseModel):
     company: ProfileCompanyOut
     match: ProfileMatchOut
     refreshed_at: Optional[str]
+    looked_up: bool  # the sources were asked at least once, whatever they answered
     fields: dict[str, ProfileFieldOut]
     news: list[CompanyNewsOut]
     stats: list[CompanyStatOut]
@@ -148,6 +150,7 @@ def _profile_out(session: Session, company: JobCompany) -> CompanyProfileOut:
         ),
         match=ProfileMatchOut(method=company.profile_match, wikidata_id=company.wikidata_id),
         refreshed_at=iso_z(_facts_fetched_at(session, company.id)),
+        looked_up=company.profile_refreshed_at is not None,
         fields={
             name: ProfileFieldOut(
                 **_claim(chosen),
@@ -169,14 +172,29 @@ def _profile_out(session: Session, company: JobCompany) -> CompanyProfileOut:
     )
 
 
+# The directory is one large file for every company; a click on Refresh should not download it
+# again. Keyed on the fetch function so a replaced one never reads another's copy.
+_YC_CACHE_SECONDS = 3600.0
+_yc_cache: tuple[object, float, object] | None = None
+
+
+def _yc_directory():
+    global _yc_cache
+    if _yc_cache is not None and _yc_cache[0] is _fetch and time.monotonic() - _yc_cache[1] < _YC_CACHE_SECONDS:
+        return _yc_cache[2]
+    try:
+        directory = _load_yc(_fetch)
+    except Exception as exc:  # the other sources do not need the directory
+        _log.warning("company profile: yc directory failed: %s", type(exc).__name__)
+        return None
+    if directory is not None:
+        _yc_cache = (_fetch, time.monotonic(), directory)
+    return directory
+
+
 def _refresh_and_rematch(session: Session, company: JobCompany) -> None:
     sources = jobs_settings().profile_sources
-    directory = None
-    if "yc" in sources:
-        try:
-            directory = _load_yc(_fetch)
-        except Exception as exc:  # the other sources do not need the directory
-            _log.warning("company profile: yc directory failed: %s", type(exc).__name__)
+    directory = _yc_directory() if "yc" in sources else None
     refresh_company(
         session, company, sources=sources, yc_directory=directory, now=utcnow(), fetch_fn=_fetch
     )

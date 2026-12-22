@@ -32,6 +32,7 @@ export interface JobCompanyProfile {
   company: { id: number; name: string; domain: string | null; source: string; status: string }
   match: { method: string | null; wikidata_id: string | null }
   refreshed_at: string | null // newest looked-up fact
+  looked_up?: boolean // the sources were asked at least once
   fields: Record<string, JobCompanyProfileField>
   news: JobCompanyNewsItem[]
   stats: JobCompanyStatPoint[]
