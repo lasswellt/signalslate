@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "jobs-search-core",
-  "updated": "2026-12-22T18:06:35Z",
+  "updated": "2026-12-22T18:08:33Z",
   "tasks": [
     {
       "id": "T-001",
@@ -761,11 +761,46 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T18:07:28Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -qE 'descriptionPlain' pipeline/jobs/ats/ashby.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:07:25Z"
+          },
+          {
+            "cmd": "grep -qE 'workplace_type=' pipeline/jobs/ats/ashby.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:07:25Z"
+          },
+          {
+            "cmd": "for t in test_ashby_description_from_description_plain test_ashby_description_falls_back_to_html test_ashby_workplace_employment_department test_ashby_comp_text_from_compensation_summary; do venv/bin/python -m pytest tests/test_ats_ashby_workable.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 1796,
+            "tail": ".                                                                        [100%]\n1 passed, 27 deselected in 0.25s\n.                                                                        [100%]\n1 passed, 27 deselected in 0.25s\n.                                                                        [100%]\n1 passed, 27 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 27 deselected in 0.27s",
+            "recorded_at": "2026-12-22T18:07:27Z"
+          },
+          {
+            "cmd": "venv/bin/python -m pytest tests/test_ats_ashby_workable.py -q",
+            "exit": 0,
+            "duration_ms": 467,
+            "tail": "............................                                             [100%]\n28 passed in 0.28s",
+            "recorded_at": "2026-12-22T18:07:28Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Research: Company data table. Live shape checked 2026-12-22 by plan review: the Ashby posting API has no description key. description from descriptionPlain, else descriptionHtml; remote from isRemote; workplace_type from workplaceType; employment_type from employmentType; department from department (team as fallback); posted_at from publishedAt; comp_text from compensation.compensationTierSummary or scrapeableCompensationSalarySummary. Replace the invented fixture in tests/test_ats_ashby_workable.py with the real shape. Tests (named in verify): test_ashby_description_from_description_plain, test_ashby_description_falls_back_to_html, test_ashby_workplace_employment_department, test_ashby_comp_text_from_compensation_summary."
     },
@@ -810,11 +845,60 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T18:08:10Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -qE 'html_to_text' pipeline/jobs/inventory.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:08:04Z"
+          },
+          {
+            "cmd": "grep -qE 'parse_location' pipeline/jobs/inventory.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:08:04Z"
+          },
+          {
+            "cmd": "grep -qE 'extract_skills' pipeline/jobs/inventory.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:08:04Z"
+          },
+          {
+            "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/inventory.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:08:04Z"
+          },
+          {
+            "cmd": "for t in test_upsert_stores_description_text_and_posted_at test_upsert_stores_parsed_salary_seniority_place_skills test_existing_row_without_description_is_backfilled test_unchanged_posting_is_not_renormalized test_bad_posted_at_is_stored_as_none; do venv/bin/python -m pytest tests/test_jobs_inventory.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 4867,
+            "tail": ".                                                                        [100%]\n1 passed, 26 deselected in 0.68s\n.                                                                        [100%]\n1 passed, 26 deselected in 0.76s\n.                                                                        [100%]\n1 passed, 26 deselected in 0.63s\n.                                                                        [100%]\n1 passed, 26 deselected in 0.65s\n.                                                                        [100%]\n1 passed, 26 deselected in 0.69s",
+            "recorded_at": "2026-12-22T18:08:09Z"
+          },
+          {
+            "cmd": "venv/bin/python -m pytest tests/test_jobs_inventory.py -q",
+            "exit": 0,
+            "duration_ms": 1329,
+            "tail": "...........................                                              [100%]\n27 passed in 1.01s",
+            "recorded_at": "2026-12-22T18:08:10Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "_upsert_postings stores html_to_text(description), posted_at (parsed to datetime, tolerant of bad input), department, workplace_type, employment_type, seniority, salary fields, primary location geo (country, region, city, lat, lon) plus locations_json, skills JSON. Normalization recomputed only when content_hash changes or description_text is empty, so existing rows backfill on the next poll. content_hash input unchanged. Tests (named in verify) in tests/test_jobs_inventory.py: test_upsert_stores_description_text_and_posted_at, test_upsert_stores_parsed_salary_seniority_place_skills, test_existing_row_without_description_is_backfilled, test_unchanged_posting_is_not_renormalized, test_bad_posted_at_is_stored_as_none."
     },
@@ -849,11 +933,46 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T18:08:33Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -qE '^class JobSearchFilters\\(BaseModel\\)' pipeline/jobs/search.py",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:08:28Z"
+          },
+          {
+            "cmd": "grep -qE '^def posting_matches\\(' pipeline/jobs/search.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:08:28Z"
+          },
+          {
+            "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/search.py",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:08:28Z"
+          },
+          {
+            "cmd": "for t in test_empty_filters_match_everything test_title_any_all_none test_quoted_phrase_matches_as_phrase test_location_inside_and_outside_radius test_unknown_location_follows_include_flag test_remote_workplace_filter test_salary_floor_and_unknown_salary_flag test_posted_within_days test_min_fit_score_excludes_unscored_unless_ignored test_unknown_filter_key_is_rejected; do venv/bin/python -m pytest tests/test_jobs_search.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 4311,
+            "tail": ".                                                                        [100%]\n1 passed, 9 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.33s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.25s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.27s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.23s",
+            "recorded_at": "2026-12-22T18:08:33Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Research: Q6 and Implementation Sketch step 4. JobSearchFilters (pydantic, extra=forbid): title_any, title_all, title_none, keywords_any, keywords_all, keywords_none, skills_any, skills_all, locations[{label, lat, lon, radius_km, country}], countries, workplace[remote|hybrid|onsite], include_unknown_location, seniority[], salary_min, salary_currency, include_unknown_salary, posted_within_days, employment_types, companies_none, ats_kinds, min_fit_score. posting_matches(view, filters, now, ignore_fit=False) takes a plain view object so it works on stored rows and on not-yet-stored sweep results; returns (bool, reason). Phrase terms in quotes match as phrases; other terms on word boundaries. Empty filters match everything. min_fit_score: a posting with no fit_score does not match unless ignore_fit is true (the sweep passes true, because unstored postings are never scored). Tests (named in verify): test_empty_filters_match_everything, test_title_any_all_none, test_quoted_phrase_matches_as_phrase, test_location_inside_and_outside_radius, test_unknown_location_follows_include_flag, test_remote_workplace_filter, test_salary_floor_and_unknown_salary_flag, test_posted_within_days, test_min_fit_score_excludes_unscored_unless_ignored, test_unknown_filter_key_is_rejected. A location filter matches when any of the posting's stored places (locations_json, not only the primary one) is inside a radius.",
       "reuse": {
@@ -962,11 +1081,53 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T18:07:56Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -qE '^def import_catalog\\(' pipeline/jobs/catalog.py",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:07:53Z"
+          },
+          {
+            "cmd": "grep -qE 'kalil0321/ats-scrapers' pipeline/jobs/catalog.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:07:53Z"
+          },
+          {
+            "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/catalog.py",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:07:53Z"
+          },
+          {
+            "cmd": "for t in test_import_adds_rows_per_kind test_import_is_idempotent test_import_keeps_dead_rows_dead test_failed_kind_does_not_stop_others test_workday_row_uses_board_id_from_url test_unmappable_row_is_skipped_and_counted; do venv/bin/python -m pytest tests/test_jobs_catalog.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 2741,
+            "tail": ".                                                                        [100%]\n1 passed, 7 deselected in 0.27s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.25s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.26s",
+            "recorded_at": "2026-12-22T18:07:55Z"
+          },
+          {
+            "cmd": "for t in test_dotted_and_encoded_slugs_are_kept_whole test_slug_that_is_a_url_is_skipped_and_counted; do venv/bin/python -m pytest tests/test_jobs_catalog.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 901,
+            "tail": ".                                                                        [100%]\n1 passed, 7 deselected in 0.29s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.25s",
+            "recorded_at": "2026-12-22T18:07:56Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Research: Lane 1. Source https://raw.githubusercontent.com/kalil0321/ats-scrapers/main/ats-companies/<ats>.csv (columns name,slug,url), kinds from JOBS_CATALOG_KINDS, fetched with pipeline.jobs.ats.fetch_text. The stored slug is the adapter's own board id: get_adapter(kind).match_url(url), falling back to the csv slug; a row neither yields is skipped and counted (Workday rows carry the tenant and site only in the url). import_catalog(session, kinds=None, fetch_fn=...) upserts on (ats_kind, slug), never resurrects dead rows, returns a summary (added, updated, skipped, failed kinds). A kind whose download fails is recorded and does not stop the others. Tests (named in verify): test_import_adds_rows_per_kind, test_import_is_idempotent, test_import_keeps_dead_rows_dead, test_failed_kind_does_not_stop_others, test_workday_row_uses_board_id_from_url, test_unmappable_row_is_skipped_and_counted. REVISED (plan review R2-3): for greenhouse, lever and ashby store the csv slug exactly as given (slugs contain dots and percent-encoding, e.g. monday.com); do NOT derive it from match_url. A slug that is itself a URL is skipped and counted. Workday only: board id from get_adapter('workday').match_url(url), no slug fallback. Extra tests: test_dotted_and_encoded_slugs_are_kept_whole, test_slug_that_is_a_url_is_skipped_and_counted. This supersedes the earlier sentence about match_url. Every upsert stamps last_seen_at (A-5). The earlier sentence about deriving the slug from match_url applies to Workday only.",
       "reuse": {
