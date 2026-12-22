@@ -4,7 +4,9 @@ Tests for pipeline.jobs.scoring: prefilter() (free keyword/targeting checks) and
 tests/test_jobs_inventory.py's pattern; the Anthropic client (a true external) is a scripted
 FakeClient, following tests/test_jobs_research.py's style. Nothing under pipeline/ is mocked.
 """
+import json
 import sys
+from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
@@ -15,7 +17,8 @@ from sqlmodel import Session, SQLModel, create_engine
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from pipeline.db import JobBoard, JobCompany, JobPosting, JobsProfile  # noqa: E402
+from pipeline.clock import utcnow  # noqa: E402
+from pipeline.db import JobBoard, JobCompany, JobPosting, JobSearchMatch, JobsProfile  # noqa: E402
 from pipeline.jobs import JobsSettings, scoring  # noqa: E402
 from pipeline.triage import TriageConfigError  # noqa: E402
 
@@ -163,6 +166,25 @@ def test_prefilter_accepts_loose_role_token_overlap():
     assert scoring.prefilter(posting, company, profile) is None
 
 
+def test_single_shared_word_does_not_match_role():
+    company = JobCompany(name="Acme", source="watchlist")
+    posting = JobPosting(
+        board_id=1, external_id="1", title="Sales Engineer", apply_url="https://x/1", content_hash="h"
+    )
+    profile = _profile(target_roles='["Backend Engineer"]')
+    assert scoring.prefilter(posting, company, profile) == "filtered: no target role match"
+
+
+def test_all_role_words_in_title_match():
+    company = JobCompany(name="Acme", source="watchlist")
+    posting = JobPosting(
+        board_id=1, external_id="1", title="Engineer, Backend Platform",
+        apply_url="https://x/1", content_hash="h",
+    )
+    profile = _profile(target_roles='["Backend Engineer"]')
+    assert scoring.prefilter(posting, company, profile) is None
+
+
 def test_prefilter_remote_posting_always_passes_location_check():
     company = JobCompany(name="Acme", source="watchlist")
     posting = JobPosting(
@@ -224,8 +246,6 @@ def test_score_new_no_candidates_returns_zeroed_summary(session, monkeypatch):
 
 
 def test_score_new_ignores_already_scored_and_closed_postings(session, monkeypatch):
-    from pipeline.clock import utcnow
-
     monkeypatch.setattr(scoring, "jobs_settings", _settings)
     company = _company(session)
     board = _board(session, company.id)
@@ -301,6 +321,32 @@ def test_score_new_respects_max_score_per_run_cap(session, monkeypatch):
     assert summary.scored == 1
     assert summary.skipped == 1
     assert len(client.calls) == 1
+
+
+def test_matched_postings_are_scored_first_under_cap(session, monkeypatch):
+    monkeypatch.setattr(scoring, "jobs_settings", lambda: _settings(max_score_per_run=2))
+    company = _company(session)
+    board = _board(session, company.id)
+    now = utcnow()
+    ages = {"matched old": 3, "matched new": 2, "unmatched newest": 1}
+    postings = {
+        title: _posting(
+            session, board.id, external_id=title, title=title, first_seen=now - timedelta(days=age)
+        )
+        for title, age in ages.items()
+    }
+    # Two searches matching one posting must not send it twice.
+    for search_id, title in ((1, "matched old"), (1, "matched new"), (2, "matched new")):
+        session.add(JobSearchMatch(search_id=search_id, posting_id=postings[title].id))
+    session.commit()
+
+    client = FakeClient(score_reply([("p001", 70, "ok"), ("p002", 60, "ok")]))
+    summary = scoring.score_new(session, _profile(), client=client)
+
+    sent = json.loads(client.calls[0]["messages"][0]["content"])["postings"]
+    assert [p["title"] for p in sent] == ["matched new", "matched old"]
+    assert summary.scored == 2
+    assert summary.skipped == 1
 
 
 def test_score_new_unconfigured_client_skips_all(session, monkeypatch):

@@ -29,6 +29,8 @@ Design decisions:
 - The TOTAL number of postings sent to the model (prefiltered-out ones are free and uncounted) is
   capped at jobs_settings().max_score_per_run per score_new() call; anything beyond the cap is left
   with fit_score=None (counted in `skipped`) for a future run to pick up.
+- Because of that cap, order matters: saved-search matches go first (they are what the user asked
+  to see), newest first within each group, so a backlog cannot starve them.
 """
 import json
 import logging
@@ -40,7 +42,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError, field_validator
 from sqlmodel import col, select
 
 from pipeline import db
-from pipeline.db import JobBoard, JobCompany, JobPosting, JobsProfile
+from pipeline.db import JobBoard, JobCompany, JobPosting, JobSearchMatch, JobsProfile
 from pipeline.health import llm_settings
 from pipeline.jobs import jobs_settings, normalize_title
 from pipeline.triage import TriageConfigError, batches, make_client, sanitize_text
@@ -125,7 +127,8 @@ def _company_excluded(company_name: str, exclusions: list[str]) -> bool:
 
 def _role_matches(title: str, roles: list[str]) -> bool:
     """True when `roles` is empty (no constraint), or title loosely matches at least one of
-    them: a normalized substring either direction, or any normalized token overlap."""
+    them: a normalized substring either direction, or every word of the role present in the title.
+    One shared word is not enough: "engineer" alone would pass nearly every engineering posting."""
     if not roles:
         return True
     title_norm = normalize_title(title)
@@ -136,7 +139,7 @@ def _role_matches(title: str, roles: list[str]) -> bool:
             continue
         if role_norm in title_norm or title_norm in role_norm:
             return True
-        if set(role_norm.split()) & title_tokens:
+        if set(role_norm.split()) <= title_tokens:
             return True
     return False
 
@@ -203,12 +206,18 @@ def prefilter(posting: JobPosting, company: JobCompany, profile: JobsProfile) ->
 
 
 def _unscored_candidates(session: "db.Session") -> list[_ScoreCandidate]:
-    """Unscored, still-open JobPosting rows paired with their JobCompany, via JobBoard. A posting
-    whose board or company row is somehow missing is skipped rather than raising."""
+    """Unscored, still-open JobPosting rows paired with their JobCompany, via JobBoard, ordered
+    saved-search matches first, then newest first. A posting whose board or company row is somehow
+    missing is skipped rather than raising."""
     postings = session.exec(
         select(JobPosting).where(
             col(JobPosting.fit_score).is_(None),
             col(JobPosting.closed_at).is_(None),
+        )
+        .order_by(
+            col(JobPosting.id).in_(select(JobSearchMatch.posting_id)).desc(),
+            col(JobPosting.first_seen).desc(),
+            col(JobPosting.id).desc(),
         )
     ).all()
     if not postings:
