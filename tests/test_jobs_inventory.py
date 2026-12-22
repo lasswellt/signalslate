@@ -15,7 +15,9 @@ from sqlmodel import Session, SQLModel, create_engine, select
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from pipeline.clock import utcnow  # noqa: E402
-from pipeline.db import JobBoard, JobCompany, JobPosting  # noqa: E402
+from pipeline.db import (  # noqa: E402
+    JobBoard, JobCompany, JobPosting, JobSavedSearch, JobSearchMatch,
+)
 from pipeline.jobs import JobsSettings, inventory  # noqa: E402
 from pipeline.jobs.ats import RawPosting  # noqa: E402
 from pipeline.jobs.resolve import ResolveResult  # noqa: E402
@@ -453,6 +455,51 @@ def test_poll_board_upserts_one_board(session, monkeypatch):
     assert (summary.boards_polled, summary.postings_upserted) == (1, 1)
     assert session.exec(select(JobPosting)).one().board_id == board.id
     assert session.get(JobBoard, board.id).last_polled_at is not None
+
+
+# --------------------------------------------------------------------------------------------
+# saved-search matches on poll
+# --------------------------------------------------------------------------------------------
+
+
+def _search(session, enabled=True):
+    row = JobSavedSearch(name="Engineers", filters='{"title_any": ["engineer"]}', enabled=enabled)
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    return row
+
+
+def test_poll_all_records_match_for_enabled_search(session, monkeypatch):
+    monkeypatch.setattr(inventory, "jobs_settings", _settings)
+    _board(session, _company(session).id)
+    search = _search(session)
+    adapter = FakeAdapter(postings=[_raw()])
+
+    inventory.poll_all(session, get_adapter_fn=lambda kind: adapter)
+
+    match = session.exec(select(JobSearchMatch)).one()
+    posting = session.exec(select(JobPosting)).one()
+    assert (match.search_id, match.posting_id) == (search.id, posting.id)
+
+
+def test_poll_board_records_no_match_for_disabled_search(session, board):
+    _search(session, enabled=False)
+
+    _poll(session, board, _raw())
+
+    assert session.exec(select(JobSearchMatch)).all() == []
+
+
+def test_closed_posting_gets_no_new_match(session, board):
+    _posting(session, board.id, external_id="closed", closed_at=utcnow(), missed_polls=3)
+    _posting(session, board.id, external_id="closing", missed_polls=2)
+    _search(session)
+
+    summary = inventory.poll_board(session, board, lambda kind: FakeAdapter(postings=[]))
+
+    assert summary.postings_closed == 1
+    assert session.exec(select(JobSearchMatch)).all() == []
 
 
 # --------------------------------------------------------------------------------------------

@@ -46,6 +46,9 @@ Design decisions (docs/_research/2026-09-21_jobs-collector.md §Dedup / change d
 - Search fields are parsed here, once, so queries never re-read markup. Parsing reruns only when
   content_hash changes or description_text is empty, which also backfills older rows. Fields the
   adapter reports directly are not all covered by content_hash, so they are copied on every poll.
+- Saved searches are matched inside poll_board(), so every caller that polls a board (daily run,
+  catalog sweep, manual rescan) records matches the same way. It runs after the board's commit,
+  so a matching failure cannot undo the poll.
 - resolve_fn/research_fn/get_adapter_fn are injectable keyword args, matching sync_all's
   registrar_factory and refresh_snapshots' inspect_fn: tests exercise the real upsert/missed_polls
   logic against fakes rather than mocking pipeline.jobs.resolve/research/ats.
@@ -68,6 +71,7 @@ from pipeline.jobs.geo import Place, parse_location
 from pipeline.jobs.normalize import html_to_text, parse_salary, parse_seniority
 from pipeline.jobs.research import research_company
 from pipeline.jobs.resolve import ResolveResult, resolve_company
+from pipeline.jobs.search_store import match_postings
 from pipeline.jobs.skills import extract_skills
 
 _log = logging.getLogger(__name__)
@@ -306,7 +310,8 @@ def poll_board(
     session: "db.Session", board: JobBoard, get_adapter_fn: Callable[[str], AtsAdapter] = get_adapter
 ) -> PollSummary:
     """
-    Polls one JobBoard for its current postings, upserting JobPosting rows.
+    Polls one JobBoard for its current postings, upserting JobPosting rows, then records
+    saved-search matches for the board's open postings.
 
     Args:
         session: An open SQLModel Session; committed before returning.
@@ -337,6 +342,11 @@ def poll_board(
     board.last_polled_at = now
     session.add(board)
     session.commit()
+
+    open_ids = select(JobPosting.id).where(
+        JobPosting.board_id == board.id, col(JobPosting.closed_at).is_(None)
+    )
+    match_postings(session, list(session.exec(open_ids)))
 
     return PollSummary(
         boards_polled=1,
