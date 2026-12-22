@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "jobs-company-profiles",
-  "updated": "2026-12-22T19:43:12Z",
+  "updated": "2026-12-22T19:46:24Z",
   "tasks": [
     {
       "id": "T-001",
@@ -788,11 +788,53 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T19:46:24Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "for t in test_profile_returns_fields_with_provenance_news_and_stats test_profile_of_unknown_company_is_404 test_refresh_runs_one_company_and_returns_profile test_refresh_needs_the_write_header test_set_match_stores_manual_entity_and_refreshes test_set_match_none_clears_wikidata_facts_and_columns test_bad_entity_id_is_422 test_oversized_company_id_is_422 test_company_list_carries_profile_columns test_posting_rows_carry_company_id test_changing_entity_drops_old_facts_even_if_fetch_fails test_match_change_rematches_saved_searches test_company_list_carries_profile_match test_match_change_survives_a_failing_refresh test_confirming_the_stored_entity_keeps_facts_when_sources_are_down test_refreshed_at_is_the_newest_network_fact_time; do venv/bin/python -m pytest tests/test_api_job_companies.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 16838,
+            "tail": ".html\n1 passed, 16 deselected, 1 warning in 0.64s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 16 deselected, 1 warning in 0.79s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 16 deselected, 1 warning in 0.70s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 16 deselected, 1 warning in 0.66s",
+            "recorded_at": "2026-12-22T19:46:21Z"
+          },
+          {
+            "cmd": "grep -q 'job_companies' api/main.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:46:21Z"
+          },
+          {
+            "cmd": "grep -qE 'jobs/companies/\\{id\\}/profile' api/routers/job_companies.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:46:21Z"
+          },
+          {
+            "cmd": "venv/bin/python -m pytest tests/test_api_jobs.py tests/test_api_jobs_sort.py -q",
+            "exit": 0,
+            "duration_ms": 2672,
+            "tail": "...............................                                          [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n31 passed, 1 warning in 1.78s",
+            "recorded_at": "2026-12-22T19:46:24Z"
+          },
+          {
+            "cmd": "test -f api/routers/job_companies.py && ! grep -nE \"TODO|NotImplementedError|PLACEHOLDER|FIXME\" api/routers/job_companies.py",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:46:24Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "New router api/routers/job_companies.py, registered in api/main.py with prefix /api (same way job_search is). Path ids: Annotated[int, Path(ge=1, le=2**63 - 1)] as api/routers/jobs.py get_posting does. Errors through api.errors.coded (404 company_not_found). Datetimes through pipeline.clock.iso_z.\n- GET /jobs/companies/{id}/profile -> {company: {id, name, domain, source, status}, match: {method, wikidata_id}, refreshed_at, fields: {<name>: {value, source, source_url, as_of, fetched_at, alternatives: [{value, source, source_url, as_of, fetched_at}]}}, news: [{title, url, discussion_url, source, published_at, points}] newest first (max 20), stats: [{week_start, open_postings}] oldest first (last 26 weeks)}. Built from facts.merged_profile; values are returned as parsed JSON.\n- POST /jobs/companies/{id}/profile/refresh -> same body after refresh.refresh_company for that one company (loads the YC directory only if 'yc' is enabled). Runs inline: one company is a handful of requests. Mutating, so it needs X-Requested-With (middleware; test that a request without it is refused, see tests/test_api_job_search.py for the expected status).\n- PUT /jobs/companies/{id}/profile/match body (extra=forbid) {wikidata_id: Optional[str] matching ^Q[1-9][0-9]{0,11}$}: a value -> profile_match 'manual', wikidata_id set; null -> profile_match 'none', wikidata_id cleared and the company's wikidata facts deleted. Then refresh_company and return the profile.\n- Tests inject the fetch function: expose a module-level _fetch = fetch_json in the router that tests monkeypatch (same pattern as the catalog import route in api/routers/job_search.py), so no test touches the network.\napi/routers/jobs.py: CompanyOut gains industry, hq, headcount, founded_year, is_public, yc_batch, profile_refreshed_at (all Optional); PostingOut gains company_id: int (set where the row is built; PostingDetailOut inherits it).\n\nREVISION (plan review round 1; where this conflicts with the text above, this wins):\n- CompanyOut also gains profile_match (so the list can flag name-only matches).\n- PUT profile/match with a Q-id that differs from the stored one: delete the company's wikidata facts and apply_profile BEFORE refreshing (refresh_company already does this on an id change; make sure the route goes through it and does not set the id first in a way that hides the change).\n- After PUT match and after POST refresh, call search_store.rematch_all(session) so saved-search results reflect the new company columns at once (single user, materialized matches; cost is one pass).\n- Profile body: match gains nothing else; yc has no name matching so there is one match method.\n\nREVISION 2 (plan review round 2; wins over everything above):\n- Depends on T-008 as well: test_match_change_rematches_saved_searches saves a search with industries_any matching the company's industry and include_unknown_company false, then PUTs a null match and asserts the search's results no longer contain the company's posting.\n- PUT profile/match order: 1. delete the company's wikidata facts (and yc facts when the company has no domain), 2. set wikidata_id / profile_match, 3. apply_profile, 4. COMMIT, 5. refresh_company, 6. rematch_all. refresh_company rolls back on an exception, so the owner's correction must already be committed; if the refresh fails the route still returns the profile (with the correction applied and whatever facts exist).\n\nREVISION 3 (plan review round 3; wins over everything above):\n- PUT step 1 (delete wikidata facts) runs only when the new wikidata_id differs from the stored one (null always differs). A PUT of the id already stored only sets profile_match 'manual' and keeps the facts: confirming a name match during an outage must not wipe valid data.\n- refreshed_at in the profile body is the newest fetched_at among the company's facts from sources other than 'postings' (null when there are none). Do not return JobCompany.profile_refreshed_at: it is a scheduling stamp and is back-dated after a failed attempt.\n- There is no existing _fetch pattern in api/routers/job_search.py (that reference was wrong). Define module-level `_fetch = fetch_json` in the new router and read it at call time inside each route (pass fetch_fn=_fetch in the body, never as a default argument), so tests can monkeypatch job_companies._fetch.",
       "reuse": {
