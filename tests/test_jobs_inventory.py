@@ -607,10 +607,37 @@ def test_unchanged_posting_is_not_renormalized(session, board, monkeypatch):
 
 
 def test_bad_posted_at_is_stored_as_none(session, board):
-    posting = _poll(session, board, _raw(posted_at="Posted 3 Days Ago"))
+    posting = _poll(session, board, _raw(posted_at="Posted recently"))
 
     assert posting.posted_at is None
     assert posting.description_text == "desc"
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("Posted Today", datetime(2026, 3, 31)),
+    ("Posted Yesterday", datetime(2026, 3, 30)),
+    ("Posted 1 Day Ago", datetime(2026, 3, 30)),
+    ("Posted 5 Days Ago", datetime(2026, 3, 26)),
+    ("Posted 30+ Days Ago", datetime(2026, 3, 1)),
+    ("2026-03-04", datetime(2026, 3, 4)),
+    ("2026-03-04T10:30:00-05:00", datetime(2026, 3, 4, 15, 30)),
+    ("Posted Soon", None),
+    (None, None),
+])
+def test_parse_posted_at(text, expected):
+    assert inventory._parse_posted_at(text, datetime(2026, 3, 31, 17, 45)) == expected
+
+
+def test_open_ended_posted_at_keeps_an_earlier_stored_date(session, board, monkeypatch):
+    clock = {"now": datetime(2026, 3, 31, 6)}
+    monkeypatch.setattr(inventory, "utcnow", lambda: clock["now"])
+    raw = _raw(posted_at="Posted 30+ Days Ago")
+    assert _poll(session, board, raw).posted_at == datetime(2026, 3, 1)
+
+    clock["now"] = datetime(2026, 4, 20, 6)
+    assert _poll(session, board, raw).posted_at == datetime(2026, 3, 1)
+    # An exact age is a repost, so it replaces the stored date.
+    assert _poll(session, board, _raw(posted_at="Posted Today")).posted_at == datetime(2026, 4, 20)
 
 
 # --------------------------------------------------------------------------------------------

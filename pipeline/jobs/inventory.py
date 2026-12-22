@@ -61,6 +61,7 @@ Design decisions (docs/_research/2026-09-21_jobs-collector.md §Dedup / change d
 """
 import json
 import logging
+import re
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Optional
@@ -195,14 +196,44 @@ def resolve_pending(
     return summary
 
 
-def _parse_posted_at(value: Optional[str]) -> Optional[datetime]:
-    """An ATS date string as naive UTC, or None when it is not ISO 8601 (e.g. "Posted Today")."""
+# Workday gives only an age, never a date. "30+" is the oldest it reports.
+_RELATIVE_AGE = re.compile(
+    r"\s*posted\s+(?:(?P<today>today)|(?P<yesterday>yesterday)|"
+    r"(?P<days>\d{1,4})(?P<open_ended>\+)?\s+days?\s+ago)\s*",
+    re.IGNORECASE,
+)
+
+
+def _parse_posted_at(value: Optional[str], now: Optional[datetime] = None) -> Optional[datetime]:
+    """
+    An ATS date string as naive UTC, or None when it is neither ISO 8601 nor a relative age.
+
+    Args:
+        value: An ISO 8601 date or datetime, or an age such as "Posted 5 Days Ago". An age gives
+            midnight, since it carries no time of day; "30+ Days" counts as 30, its lower bound.
+        now: The poll time an age counts back from; defaults to the current time.
+    """
+    age = _RELATIVE_AGE.fullmatch(value) if isinstance(value, str) else None
+    if age:
+        days = 0 if age["today"] else 1 if age["yesterday"] else int(age["days"])
+        today = (now or utcnow()).replace(hour=0, minute=0, second=0, microsecond=0)
+        return today - timedelta(days=days)
     try:
         parsed = datetime.fromisoformat(value.strip())
         if parsed.tzinfo is not None:
             parsed = parsed.astimezone(timezone.utc).replace(tzinfo=None)
     except (AttributeError, ValueError, OverflowError):
         return None
+    return parsed
+
+
+def _posted_at(value: Optional[str], stored: Optional[datetime], now: datetime) -> Optional[datetime]:
+    """The posting date to store. "30+ Days Ago" never moves an earlier stored date forward, or an
+    old posting would look exactly 30 days old on every poll."""
+    parsed = _parse_posted_at(value, now)
+    age = _RELATIVE_AGE.fullmatch(value) if isinstance(value, str) else None
+    if parsed and stored and age and age["open_ended"]:
+        return min(parsed, stored)
     return parsed
 
 
@@ -367,7 +398,7 @@ def _upsert_postings(
                 reopened += 1
         for name, value in parsed.items():
             setattr(posting, name, value)
-        posting.posted_at = _parse_posted_at(raw.posted_at)
+        posting.posted_at = _posted_at(raw.posted_at, posting.posted_at, now)
         posting.department = raw.department
         posting.employment_type = raw.employment_type
         posting.workplace_type = _workplace(raw.workplace_type) or posting.workplace_type
