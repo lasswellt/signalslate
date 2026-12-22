@@ -12,10 +12,14 @@ Design decisions:
 - A re-import refreshes rows but never touches dead or fail_count: a public list still naming a
   board is no evidence that the board answers again.
 - Each kind commits on its own, so a later kind's failure cannot discard an earlier one's rows.
+- The API and the scheduler can both ask for an import, and two at once would collide on the
+  unique (ats_kind, slug). The later caller returns at once instead of waiting: the running import
+  is already fetching the same lists.
 """
 import csv
 import io
 import logging
+import threading
 from dataclasses import dataclass, field
 from typing import Callable, Iterable, Optional
 
@@ -31,6 +35,7 @@ _log = logging.getLogger(__name__)
 _DATASET = "kalil0321/ats-scrapers"
 _CSV_URL = "https://raw.githubusercontent.com/kalil0321/ats-scrapers/main/ats-companies/{kind}.csv"
 _REQUIRED_COLUMNS = frozenset({"slug", "url"})
+_import_lock = threading.Lock()
 
 
 @dataclass
@@ -41,6 +46,7 @@ class CatalogImportSummary:
     updated: int = 0
     skipped: int = 0
     failed_kinds: list[str] = field(default_factory=list)
+    skipped_reason: Optional[str] = None  # why the run did nothing
 
 
 def _board_slug(kind: str, row: dict) -> Optional[str]:
@@ -119,8 +125,24 @@ def import_catalog(
 
     Returns:
         CatalogImportSummary. A kind that cannot be downloaded or read lands in failed_kinds and
-        keeps its existing rows.
+        keeps its existing rows. While another import runs in this process, nothing is fetched:
+        every count is zero and skipped_reason says why.
     """
+    if not _import_lock.acquire(blocking=False):
+        _log.info("jobs catalog: import skipped, another one is running")
+        return CatalogImportSummary(skipped_reason="another import is running")
+    try:
+        return _import_kinds(session, kinds, fetch_fn)
+    finally:
+        _import_lock.release()
+
+
+def _import_kinds(
+    session: Session,
+    kinds: Optional[Iterable[str]],
+    fetch_fn: Callable[[str], tuple[Optional[str], str, Optional[str]]],
+) -> CatalogImportSummary:
+    """import_catalog()'s work, run while holding the import lock."""
     summary = CatalogImportSummary()
     for kind in jobs_settings().catalog_kinds if kinds is None else kinds:
         text, status, error = fetch_fn(_CSV_URL.format(kind=kind))
