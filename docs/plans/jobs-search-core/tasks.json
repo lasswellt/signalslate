@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "jobs-search-core",
-  "updated": "2026-12-22T18:08:33Z",
+  "updated": "2026-12-22T18:10:01Z",
   "tasks": [
     {
       "id": "T-001",
@@ -1025,11 +1025,53 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T18:10:01Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -qE '^def rematch_search\\(' pipeline/jobs/search_store.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:09:57Z"
+          },
+          {
+            "cmd": "grep -qE '^def match_postings\\(' pipeline/jobs/search_store.py",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:09:57Z"
+          },
+          {
+            "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/search_store.py",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:09:57Z"
+          },
+          {
+            "cmd": "for t in test_rematch_inserts_and_removes_matches test_rematch_drops_match_past_posted_window test_match_postings_only_enabled_searches test_delete_search_removes_its_matches test_results_page_and_total test_results_sort_orders test_results_exclude_closed_postings test_mark_seen_and_unseen_only; do venv/bin/python -m pytest tests/test_jobs_search_store.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 3637,
+            "tail": ".                                                                        [100%]\n1 passed, 8 deselected in 0.29s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.29s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.28s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.28s",
+            "recorded_at": "2026-12-22T18:10:01Z"
+          },
+          {
+            "cmd": "for t in test_rematch_all_covers_every_enabled_search; do venv/bin/python -m pytest tests/test_jobs_search_store.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 467,
+            "tail": ".                                                                        [100%]\n1 passed, 8 deselected in 0.28s",
+            "recorded_at": "2026-12-22T18:10:01Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "rematch_search(session, search): evaluates every open posting, inserts missing JobSearchMatch rows, deletes rows that no longer match (expired posted_within_days, changed filters, fit below floor), sets last_run_at. rematch_all(session) does that for every enabled search. match_postings(session, posting_ids): evaluates given postings against all enabled searches. delete_search(session, search_id) removes the search and its match rows (SQLite does not enforce the foreign key and can reuse the id). search_results(session, search_id, page, page_size, sort, unseen_only) joins posting, board, company; sort in posted, first_matched, fit, salary; returns (rows, total); closed postings excluded. mark_seen(session, search_id, posting_ids or all). Tests (named in verify): test_rematch_inserts_and_removes_matches, test_rematch_drops_match_past_posted_window, test_match_postings_only_enabled_searches, test_delete_search_removes_its_matches, test_results_page_and_total, test_results_sort_orders, test_results_exclude_closed_postings, test_mark_seen_and_unseen_only. Extra test: test_rematch_all_covers_every_enabled_search.",
       "reuse": {
@@ -1327,7 +1369,7 @@
       "attempts": 0,
       "last_verify": null,
       "origin": "plan",
-      "notes": "Routes under /api: GET /jobs/searches (with match and unseen counts), POST /jobs/searches, GET/PUT/DELETE /jobs/searches/{id}, POST /jobs/searches/{id}/run, GET /jobs/searches/{id}/results?page&page_size&sort&unseen (body {items, total, page, page_size}), POST /jobs/searches/{id}/seen. POST and PUT call rematch_search so a new or edited search lists stored matches at once; DELETE uses delete_search so match rows go too. Filters validated with JobSearchFilters; invalid filters give 422. Register in api/main.py, literal paths before parameterized ones. Tests (named in verify): test_create_search_matches_stored_postings_immediately, test_update_search_rematches, test_delete_search_removes_matches, test_results_are_paged_with_total, test_invalid_filters_return_422, test_run_now_rematches, test_mark_seen_clears_unseen_count, test_mutation_without_requested_with_header_is_rejected.",
+      "notes": "Routes under /api: GET /jobs/searches (with match and unseen counts), POST /jobs/searches, GET/PUT/DELETE /jobs/searches/{id}, POST /jobs/searches/{id}/run, GET /jobs/searches/{id}/results?page&page_size&sort&unseen (body {items, total, page, page_size}), POST /jobs/searches/{id}/seen. POST and PUT call rematch_search so a new or edited search lists stored matches at once; DELETE uses delete_search so match rows go too. Filters validated with JobSearchFilters; invalid filters give 422. Register in api/main.py, literal paths before parameterized ones. Tests (named in verify): test_create_search_matches_stored_postings_immediately, test_update_search_rematches, test_delete_search_removes_matches, test_results_are_paged_with_total, test_invalid_filters_return_422, test_run_now_rematches, test_mark_seen_clears_unseen_count, test_mutation_without_requested_with_header_is_rejected. Match and unseen counts exclude closed postings (search_store keeps match rows of closed postings so they survive a reopen).",
       "reuse": {
         "decision": "create",
         "searched": "rg -n \"APIRouter\\(|include_router|/jobs/\" api/main.py api/routers/",

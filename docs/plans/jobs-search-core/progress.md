@@ -32,3 +32,6 @@ Ruling: waves (risk: deep); Agent dispatch; backend tasks in worktrees with venv
 ## 2026-12-22T18:08:10Z verify T-010 ok=true
 ## 2026-12-22T18:08:33Z verify T-011 ok=true
 ## 2026-12-22T18:08:33Z build wave 2 4/4 done
+## 2026-12-22T18:08:39Z build T-012 start (attempt 1)
+## 2026-12-22T18:10:01Z verify T-012 ok=true
+## 2026-12-22T18:10:01Z build wave 3 1/1 done
