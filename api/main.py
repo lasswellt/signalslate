@@ -11,6 +11,7 @@ from api.routers import (
     domain_buy,
     domains,
     job_apply,
+    job_companies,
     job_search,
     jobs,
     oauth,
@@ -128,6 +129,7 @@ app.include_router(oauth.router, prefix="/api")
 # collision today), but job_apply is registered first per this task's precautionary ordering.
 app.include_router(job_apply.router, prefix="/api")
 app.include_router(job_search.router, prefix="/api")
+app.include_router(job_companies.router, prefix="/api")
 app.include_router(jobs.router, prefix="/api")
 
 
