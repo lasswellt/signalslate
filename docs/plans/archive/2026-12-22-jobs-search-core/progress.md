@@ -77,3 +77,4 @@ Ruling: spec-defect; critic REJECT F-1 (assist client lost postings past page 1)
 ## 2026-12-22T18:35:47Z verify T-031 ok=true
 ## 2026-12-22T18:54:06Z check CONDITIONAL check-report.md
 Ruling: defer; critic LGTM round 2; A-3, S10, S11, S14 left open as advisories; build worktrees pruned at release (A-5)
+## 2026-12-22T18:56:41Z released v1.4.0 (PR #16), plan archived
