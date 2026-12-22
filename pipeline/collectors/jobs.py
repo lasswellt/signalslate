@@ -85,9 +85,13 @@ def _notify_matches(
         select(JobSearchMatch, JobSavedSearch, JobPosting)
         .join(JobSavedSearch, col(JobSavedSearch.id) == JobSearchMatch.search_id)
         .join(JobPosting, col(JobPosting.id) == JobSearchMatch.posting_id)
+        .join(JobBoard, col(JobBoard.id) == JobPosting.board_id)
+        .join(JobCompany, col(JobCompany.id) == JobBoard.company_id)
         .where(
             col(JobSavedSearch.notify).is_(True),
             col(JobPosting.closed_at).is_(None),
+            # A muted company is no longer polled, so its postings may be stale: keep them out.
+            JobCompany.status != "muted",
             col(JobSearchMatch.first_matched_at) >= since,
             col(JobSearchMatch.first_matched_at) < until,
         )

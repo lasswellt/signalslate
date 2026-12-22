@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "jobs-search-core",
-  "updated": "2026-12-22T18:20:53Z",
+  "updated": "2026-12-22T18:35:47Z",
   "tasks": [
     {
       "id": "T-001",
@@ -39,7 +39,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-12-22T18:01:32Z",
+        "ts": "2026-12-22T18:25:07Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -47,37 +47,37 @@
           {
             "cmd": "grep -qE 'description_text: Optional\\[str\\]' pipeline/db.py",
             "exit": 0,
-            "duration_ms": 4,
+            "duration_ms": 6,
             "tail": "",
-            "recorded_at": "2026-12-22T18:01:30Z"
+            "recorded_at": "2026-12-22T18:25:05Z"
           },
           {
             "cmd": "grep -qE 'salary_min: Optional\\[int\\]' pipeline/db.py",
             "exit": 0,
-            "duration_ms": 4,
+            "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:01:30Z"
+            "recorded_at": "2026-12-22T18:25:05Z"
           },
           {
             "cmd": "grep -qE 'resolve_attempts: int = 0' pipeline/db.py",
             "exit": 0,
-            "duration_ms": 4,
+            "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:01:30Z"
+            "recorded_at": "2026-12-22T18:25:05Z"
           },
           {
             "cmd": "for t in test_v1_database_gains_search_columns test_new_posting_columns_default_to_none; do venv/bin/python -m pytest tests/test_jobs_v2_tables.py -q -k \"$t\" || exit 1; done",
             "exit": 0,
-            "duration_ms": 856,
-            "tail": ".                                                                        [100%]\n1 passed, 1 deselected in 0.25s\n.                                                                        [100%]\n1 passed, 1 deselected in 0.25s",
-            "recorded_at": "2026-12-22T18:01:31Z"
+            "duration_ms": 864,
+            "tail": ".                                                                        [100%]\n1 passed, 3 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 3 deselected in 0.25s",
+            "recorded_at": "2026-12-22T18:25:06Z"
           },
           {
             "cmd": "venv/bin/python -m pytest tests/test_jobs_v2_tables.py tests/test_job_tables.py -q",
             "exit": 0,
-            "duration_ms": 524,
-            "tail": "........                                                                 [100%]\n8 passed in 0.33s",
-            "recorded_at": "2026-12-22T18:01:32Z"
+            "duration_ms": 514,
+            "tail": "..........                                                               [100%]\n10 passed in 0.33s",
+            "recorded_at": "2026-12-22T18:25:07Z"
           }
         ]
       },
@@ -136,7 +136,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-12-22T18:05:47Z",
+        "ts": "2026-12-22T18:25:08Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -144,37 +144,37 @@
           {
             "cmd": "grep -qE '^class JobSavedSearch\\(SQLModel, table=True\\)' pipeline/db.py",
             "exit": 0,
-            "duration_ms": 5,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:05:45Z"
+            "recorded_at": "2026-12-22T18:25:07Z"
           },
           {
             "cmd": "grep -qE '^class JobSearchMatch\\(SQLModel, table=True\\)' pipeline/db.py",
             "exit": 0,
-            "duration_ms": 5,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:05:45Z"
+            "recorded_at": "2026-12-22T18:25:07Z"
           },
           {
             "cmd": "grep -qE '^class JobBoardCatalog\\(SQLModel, table=True\\)' pipeline/db.py",
             "exit": 0,
-            "duration_ms": 5,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:05:45Z"
+            "recorded_at": "2026-12-22T18:25:07Z"
           },
           {
             "cmd": "for t in test_search_match_is_unique_per_search_and_posting test_catalog_row_is_unique_per_kind_and_slug; do venv/bin/python -m pytest tests/test_jobs_v2_tables.py -q -k \"$t\" || exit 1; done",
             "exit": 0,
-            "duration_ms": 940,
-            "tail": ".                                                                        [100%]\n1 passed, 3 deselected in 0.27s\n.                                                                        [100%]\n1 passed, 3 deselected in 0.27s",
-            "recorded_at": "2026-12-22T18:05:46Z"
+            "duration_ms": 842,
+            "tail": ".                                                                        [100%]\n1 passed, 3 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 3 deselected in 0.25s",
+            "recorded_at": "2026-12-22T18:25:07Z"
           },
           {
             "cmd": "venv/bin/python -m pytest tests/test_jobs_v2_tables.py -q",
             "exit": 0,
-            "duration_ms": 490,
-            "tail": "....                                                                     [100%]\n4 passed in 0.28s",
-            "recorded_at": "2026-12-22T18:05:47Z"
+            "duration_ms": 446,
+            "tail": "....                                                                     [100%]\n4 passed in 0.26s",
+            "recorded_at": "2026-12-22T18:25:08Z"
           }
         ]
       },
@@ -233,7 +233,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-12-22T18:01:42Z",
+        "ts": "2026-12-22T18:25:10Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -243,35 +243,35 @@
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:01:40Z"
+            "recorded_at": "2026-12-22T18:25:08Z"
           },
           {
             "cmd": "grep -qE '^JOBS_CATALOG_KINDS=' .env.example",
             "exit": 0,
             "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:01:40Z"
+            "recorded_at": "2026-12-22T18:25:08Z"
           },
           {
             "cmd": "grep -qxF '!pipeline/jobs/data/' .gitignore",
             "exit": 0,
             "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:01:40Z"
+            "recorded_at": "2026-12-22T18:25:08Z"
           },
           {
             "cmd": "for t in test_sweep_settings_defaults test_sweep_settings_read_env test_missed_polls_below_one_falls_back_to_default test_catalog_kinds_parsed_as_list; do venv/bin/python -m pytest tests/test_jobs_base.py -q -k \"$t\" || exit 1; done",
             "exit": 0,
-            "duration_ms": 1851,
-            "tail": ".                                                                        [100%]\n1 passed, 24 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 24 deselected in 0.25s\n.                                                                        [100%]\n1 passed, 24 deselected in 0.25s\n.                                                                        [100%]\n1 passed, 24 deselected in 0.28s",
-            "recorded_at": "2026-12-22T18:01:42Z"
+            "duration_ms": 1687,
+            "tail": ".                                                                        [100%]\n1 passed, 24 deselected in 0.23s\n.                                                                        [100%]\n1 passed, 24 deselected in 0.25s\n.                                                                        [100%]\n1 passed, 24 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 24 deselected in 0.23s",
+            "recorded_at": "2026-12-22T18:25:10Z"
           },
           {
             "cmd": "venv/bin/python -m pytest tests/test_jobs_base.py -q",
             "exit": 0,
-            "duration_ms": 532,
-            "tail": ".........................                                                [100%]\n25 passed in 0.32s",
-            "recorded_at": "2026-12-22T18:01:42Z"
+            "duration_ms": 466,
+            "tail": ".........................                                                [100%]\n25 passed in 0.27s",
+            "recorded_at": "2026-12-22T18:25:10Z"
           }
         ]
       },
@@ -317,7 +317,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-12-22T18:06:02Z",
+        "ts": "2026-12-22T18:25:17Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -327,35 +327,35 @@
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:05:56Z"
+            "recorded_at": "2026-12-22T18:25:10Z"
           },
           {
             "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/inventory.py",
             "exit": 0,
-            "duration_ms": 5,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:05:56Z"
+            "recorded_at": "2026-12-22T18:25:10Z"
           },
           {
             "cmd": "for t in test_resolve_duplicate_board_does_not_abort_run test_resolve_skips_company_attempted_recently test_resolve_retries_company_after_retry_window test_poll_all_skips_muted_company_boards test_poll_board_upserts_one_board; do venv/bin/python -m pytest tests/test_jobs_inventory.py -q -k \"$t\" || exit 1; done",
             "exit": 0,
-            "duration_ms": 4031,
-            "tail": ".                                                                        [100%]\n1 passed, 21 deselected in 0.56s\n.                                                                        [100%]\n1 passed, 21 deselected in 0.53s\n.                                                                        [100%]\n1 passed, 21 deselected in 0.54s\n.                                                                        [100%]\n1 passed, 21 deselected in 0.54s\n.                                                                        [100%]\n1 passed, 21 deselected in 0.55s",
-            "recorded_at": "2026-12-22T18:06:00Z"
+            "duration_ms": 4044,
+            "tail": ".                                                                        [100%]\n1 passed, 29 deselected in 0.54s\n.                                                                        [100%]\n1 passed, 29 deselected in 0.53s\n.                                                                        [100%]\n1 passed, 29 deselected in 0.56s\n.                                                                        [100%]\n1 passed, 29 deselected in 0.54s\n.                                                                        [100%]\n1 passed, 29 deselected in 0.63s",
+            "recorded_at": "2026-12-22T18:25:14Z"
           },
           {
             "cmd": "for t in test_cap_skipped_company_is_not_stamped; do venv/bin/python -m pytest tests/test_jobs_inventory.py -q -k \"$t\" || exit 1; done",
             "exit": 0,
-            "duration_ms": 835,
-            "tail": ".                                                                        [100%]\n1 passed, 21 deselected in 0.57s",
-            "recorded_at": "2026-12-22T18:06:01Z"
+            "duration_ms": 794,
+            "tail": ".                                                                        [100%]\n1 passed, 29 deselected in 0.53s",
+            "recorded_at": "2026-12-22T18:25:15Z"
           },
           {
             "cmd": "venv/bin/python -m pytest tests/test_jobs_inventory.py -q",
             "exit": 0,
-            "duration_ms": 1107,
-            "tail": "......................                                                   [100%]\n22 passed in 0.78s",
-            "recorded_at": "2026-12-22T18:06:02Z"
+            "duration_ms": 1410,
+            "tail": "..............................                                           [100%]\n30 passed in 1.11s",
+            "recorded_at": "2026-12-22T18:25:17Z"
           }
         ]
       },
@@ -398,7 +398,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-12-22T18:02:46Z",
+        "ts": "2026-12-22T18:25:19Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -408,35 +408,35 @@
             "exit": 0,
             "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:02:44Z"
+            "recorded_at": "2026-12-22T18:25:17Z"
           },
           {
             "cmd": "grep -qE '^def parse_seniority\\(' pipeline/jobs/normalize.py",
             "exit": 0,
-            "duration_ms": 5,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:02:44Z"
+            "recorded_at": "2026-12-22T18:25:17Z"
           },
           {
             "cmd": "grep -qE '^def parse_salary\\(' pipeline/jobs/normalize.py",
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:02:44Z"
+            "recorded_at": "2026-12-22T18:25:17Z"
           },
           {
             "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/normalize.py",
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:02:44Z"
+            "recorded_at": "2026-12-22T18:25:17Z"
           },
           {
             "cmd": "for t in test_html_to_text_unescapes_entity_escaped_markup test_html_to_text_keeps_list_breaks test_parse_seniority_levels test_parse_salary_range_with_k_suffix test_parse_salary_hourly_is_annualized test_parse_salary_returns_none_when_unsure; do venv/bin/python -m pytest tests/test_jobs_normalize.py -q -k \"$t\" || exit 1; done",
             "exit": 0,
-            "duration_ms": 2497,
-            "tail": ".                                                                        [100%]\n1 passed, 39 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 39 deselected in 0.23s\n..................                                                       [100%]\n18 passed, 22 deselected in 0.25s\n........                                                                 [100%]\n8 passed, 32 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 39 deselected in 0.23s\n...........                                                              [100%]\n11 passed, 29 deselected in 0.24s",
-            "recorded_at": "2026-12-22T18:02:46Z"
+            "duration_ms": 2546,
+            "tail": ".                                                                        [100%]\n1 passed, 39 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 39 deselected in 0.24s\n..................                                                       [100%]\n18 passed, 22 deselected in 0.25s\n........                                                                 [100%]\n8 passed, 32 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 39 deselected in 0.24s\n...........                                                              [100%]\n11 passed, 29 deselected in 0.25s",
+            "recorded_at": "2026-12-22T18:25:19Z"
           }
         ]
       },
@@ -504,7 +504,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-12-22T18:06:35Z",
+        "ts": "2026-12-22T18:25:24Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -512,51 +512,51 @@
           {
             "cmd": "test -s pipeline/jobs/data/cities15000.tsv.gz",
             "exit": 0,
-            "duration_ms": 5,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:06:30Z"
+            "recorded_at": "2026-12-22T18:25:19Z"
           },
           {
             "cmd": "! git check-ignore -q pipeline/jobs/data/cities15000.tsv.gz",
             "exit": 0,
-            "duration_ms": 6,
+            "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:06:30Z"
+            "recorded_at": "2026-12-22T18:25:19Z"
           },
           {
             "cmd": "grep -qE '^def parse_location\\(' pipeline/jobs/geo.py",
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:06:30Z"
+            "recorded_at": "2026-12-22T18:25:19Z"
           },
           {
             "cmd": "grep -qE '^def suggest_places\\(' pipeline/jobs/geo.py",
             "exit": 0,
-            "duration_ms": 6,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:06:30Z"
+            "recorded_at": "2026-12-22T18:25:19Z"
           },
           {
             "cmd": "grep -qE '^def haversine_km\\(' pipeline/jobs/geo.py",
             "exit": 0,
-            "duration_ms": 6,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:06:30Z"
+            "recorded_at": "2026-12-22T18:25:20Z"
           },
           {
             "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/geo.py",
             "exit": 0,
-            "duration_ms": 7,
+            "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:06:30Z"
+            "recorded_at": "2026-12-22T18:25:20Z"
           },
           {
             "cmd": "for t in test_parse_city_state test_parse_city_country test_parse_multi_location test_parse_remote_with_country test_ambiguous_city_prefers_largest test_unknown_place_has_no_coordinates test_suggest_places_prefix test_haversine_known_distance; do venv/bin/python -m pytest tests/test_jobs_geo.py -q -k \"$t\" || exit 1; done",
             "exit": 0,
-            "duration_ms": 4596,
-            "tail": ".                                                                        [100%]\n1 passed, 7 deselected in 0.36s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.34s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.33s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.35s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.36s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.37s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.34s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.25s",
-            "recorded_at": "2026-12-22T18:06:35Z"
+            "duration_ms": 4176,
+            "tail": ".                                                                        [100%]\n1 passed, 7 deselected in 0.33s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.33s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.33s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.33s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.32s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.33s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.33s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.23s",
+            "recorded_at": "2026-12-22T18:25:24Z"
           }
         ]
       },
@@ -608,7 +608,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-12-22T18:05:50Z",
+        "ts": "2026-12-22T18:25:26Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -618,28 +618,28 @@
             "exit": 0,
             "duration_ms": 16,
             "tail": "",
-            "recorded_at": "2026-12-22T18:05:47Z"
+            "recorded_at": "2026-12-22T18:25:24Z"
           },
           {
             "cmd": "grep -qE '^def extract_skills\\(' pipeline/jobs/skills.py",
             "exit": 0,
             "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:05:47Z"
+            "recorded_at": "2026-12-22T18:25:24Z"
           },
           {
             "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/skills.py",
             "exit": 0,
-            "duration_ms": 6,
+            "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:05:47Z"
+            "recorded_at": "2026-12-22T18:25:24Z"
           },
           {
             "cmd": "for t in test_extracts_canonical_names_from_aliases test_cpp_csharp_dotnet_nodejs test_short_names_need_context test_extra_skill_is_matched_as_phrase test_no_partial_word_matches; do venv/bin/python -m pytest tests/test_jobs_skills.py -q -k \"$t\" || exit 1; done",
             "exit": 0,
-            "duration_ms": 2757,
-            "tail": ".                                                                        [100%]\n1 passed, 4 deselected in 0.40s\n.                                                                        [100%]\n1 passed, 4 deselected in 0.34s\n.                                                                        [100%]\n1 passed, 4 deselected in 0.36s\n.                                                                        [100%]\n1 passed, 4 deselected in 0.34s\n.                                                                        [100%]\n1 passed, 4 deselected in 0.36s",
-            "recorded_at": "2026-12-22T18:05:50Z"
+            "duration_ms": 2504,
+            "tail": ".                                                                        [100%]\n1 passed, 4 deselected in 0.33s\n.                                                                        [100%]\n1 passed, 4 deselected in 0.33s\n.                                                                        [100%]\n1 passed, 4 deselected in 0.33s\n.                                                                        [100%]\n1 passed, 4 deselected in 0.33s\n.                                                                        [100%]\n1 passed, 4 deselected in 0.33s",
+            "recorded_at": "2026-12-22T18:25:26Z"
           }
         ]
       },
@@ -694,7 +694,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-12-22T18:01:44Z",
+        "ts": "2026-12-22T18:25:29Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -704,28 +704,28 @@
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:01:42Z"
+            "recorded_at": "2026-12-22T18:25:26Z"
           },
           {
             "cmd": "grep -qE 'first_published' pipeline/jobs/ats/greenhouse.py",
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:01:42Z"
+            "recorded_at": "2026-12-22T18:25:26Z"
           },
           {
             "cmd": "for t in test_greenhouse_posted_at_prefers_first_published test_greenhouse_department_from_departments test_lever_description_includes_lists_and_additional test_lever_workplace_and_commitment; do venv/bin/python -m pytest tests/test_ats_greenhouse_lever.py -q -k \"$t\" || exit 1; done",
             "exit": 0,
-            "duration_ms": 1695,
-            "tail": ".                                                                        [100%]\n1 passed, 27 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 27 deselected in 0.23s\n.                                                                        [100%]\n1 passed, 27 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 27 deselected in 0.24s",
-            "recorded_at": "2026-12-22T18:01:44Z"
+            "duration_ms": 1692,
+            "tail": ".                                                                        [100%]\n1 passed, 27 deselected in 0.23s\n.                                                                        [100%]\n1 passed, 27 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 27 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 27 deselected in 0.24s",
+            "recorded_at": "2026-12-22T18:25:28Z"
           },
           {
             "cmd": "venv/bin/python -m pytest tests/test_ats_greenhouse_lever.py tests/test_jobs_ats_base.py -q",
             "exit": 0,
-            "duration_ms": 486,
-            "tail": "..............................................                           [100%]\n46 passed in 0.30s",
-            "recorded_at": "2026-12-22T18:01:44Z"
+            "duration_ms": 533,
+            "tail": "..............................................                           [100%]\n46 passed in 0.31s",
+            "recorded_at": "2026-12-22T18:25:29Z"
           }
         ]
       },
@@ -766,7 +766,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-12-22T18:07:28Z",
+        "ts": "2026-12-22T18:25:31Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -774,30 +774,30 @@
           {
             "cmd": "grep -qE 'descriptionPlain' pipeline/jobs/ats/ashby.py",
             "exit": 0,
-            "duration_ms": 5,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:07:25Z"
+            "recorded_at": "2026-12-22T18:25:29Z"
           },
           {
             "cmd": "grep -qE 'workplace_type=' pipeline/jobs/ats/ashby.py",
             "exit": 0,
-            "duration_ms": 5,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:07:25Z"
+            "recorded_at": "2026-12-22T18:25:29Z"
           },
           {
             "cmd": "for t in test_ashby_description_from_description_plain test_ashby_description_falls_back_to_html test_ashby_workplace_employment_department test_ashby_comp_text_from_compensation_summary; do venv/bin/python -m pytest tests/test_ats_ashby_workable.py -q -k \"$t\" || exit 1; done",
             "exit": 0,
-            "duration_ms": 1796,
-            "tail": ".                                                                        [100%]\n1 passed, 27 deselected in 0.25s\n.                                                                        [100%]\n1 passed, 27 deselected in 0.25s\n.                                                                        [100%]\n1 passed, 27 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 27 deselected in 0.27s",
-            "recorded_at": "2026-12-22T18:07:27Z"
+            "duration_ms": 1716,
+            "tail": ".                                                                        [100%]\n1 passed, 27 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 27 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 27 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 27 deselected in 0.25s",
+            "recorded_at": "2026-12-22T18:25:31Z"
           },
           {
             "cmd": "venv/bin/python -m pytest tests/test_ats_ashby_workable.py -q",
             "exit": 0,
-            "duration_ms": 467,
-            "tail": "............................                                             [100%]\n28 passed in 0.28s",
-            "recorded_at": "2026-12-22T18:07:28Z"
+            "duration_ms": 430,
+            "tail": "............................                                             [100%]\n28 passed in 0.26s",
+            "recorded_at": "2026-12-22T18:25:31Z"
           }
         ]
       },
@@ -850,7 +850,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-12-22T18:08:10Z",
+        "ts": "2026-12-22T18:25:37Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -860,42 +860,42 @@
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:08:04Z"
+            "recorded_at": "2026-12-22T18:25:31Z"
           },
           {
             "cmd": "grep -qE 'parse_location' pipeline/jobs/inventory.py",
             "exit": 0,
-            "duration_ms": 5,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:08:04Z"
+            "recorded_at": "2026-12-22T18:25:31Z"
           },
           {
             "cmd": "grep -qE 'extract_skills' pipeline/jobs/inventory.py",
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:08:04Z"
+            "recorded_at": "2026-12-22T18:25:31Z"
           },
           {
             "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/inventory.py",
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:08:04Z"
+            "recorded_at": "2026-12-22T18:25:31Z"
           },
           {
             "cmd": "for t in test_upsert_stores_description_text_and_posted_at test_upsert_stores_parsed_salary_seniority_place_skills test_existing_row_without_description_is_backfilled test_unchanged_posting_is_not_renormalized test_bad_posted_at_is_stored_as_none; do venv/bin/python -m pytest tests/test_jobs_inventory.py -q -k \"$t\" || exit 1; done",
             "exit": 0,
-            "duration_ms": 4867,
-            "tail": ".                                                                        [100%]\n1 passed, 26 deselected in 0.68s\n.                                                                        [100%]\n1 passed, 26 deselected in 0.76s\n.                                                                        [100%]\n1 passed, 26 deselected in 0.63s\n.                                                                        [100%]\n1 passed, 26 deselected in 0.65s\n.                                                                        [100%]\n1 passed, 26 deselected in 0.69s",
-            "recorded_at": "2026-12-22T18:08:09Z"
+            "duration_ms": 4569,
+            "tail": ".                                                                        [100%]\n1 passed, 29 deselected in 0.63s\n.                                                                        [100%]\n1 passed, 29 deselected in 0.74s\n.                                                                        [100%]\n1 passed, 29 deselected in 0.64s\n.                                                                        [100%]\n1 passed, 29 deselected in 0.63s\n.                                                                        [100%]\n1 passed, 29 deselected in 0.64s",
+            "recorded_at": "2026-12-22T18:25:36Z"
           },
           {
             "cmd": "venv/bin/python -m pytest tests/test_jobs_inventory.py -q",
             "exit": 0,
-            "duration_ms": 1329,
-            "tail": "...........................                                              [100%]\n27 passed in 1.01s",
-            "recorded_at": "2026-12-22T18:08:10Z"
+            "duration_ms": 1402,
+            "tail": "..............................                                           [100%]\n30 passed in 1.10s",
+            "recorded_at": "2026-12-22T18:25:37Z"
           }
         ]
       },
@@ -938,7 +938,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-12-22T18:08:33Z",
+        "ts": "2026-12-22T18:25:41Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -946,30 +946,30 @@
           {
             "cmd": "grep -qE '^class JobSearchFilters\\(BaseModel\\)' pipeline/jobs/search.py",
             "exit": 0,
-            "duration_ms": 4,
+            "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:08:28Z"
+            "recorded_at": "2026-12-22T18:25:37Z"
           },
           {
             "cmd": "grep -qE '^def posting_matches\\(' pipeline/jobs/search.py",
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:08:28Z"
+            "recorded_at": "2026-12-22T18:25:37Z"
           },
           {
             "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/search.py",
             "exit": 0,
             "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:08:28Z"
+            "recorded_at": "2026-12-22T18:25:37Z"
           },
           {
             "cmd": "for t in test_empty_filters_match_everything test_title_any_all_none test_quoted_phrase_matches_as_phrase test_location_inside_and_outside_radius test_unknown_location_follows_include_flag test_remote_workplace_filter test_salary_floor_and_unknown_salary_flag test_posted_within_days test_min_fit_score_excludes_unscored_unless_ignored test_unknown_filter_key_is_rejected; do venv/bin/python -m pytest tests/test_jobs_search.py -q -k \"$t\" || exit 1; done",
             "exit": 0,
-            "duration_ms": 4311,
-            "tail": ".                                                                        [100%]\n1 passed, 9 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.33s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.25s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.27s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.23s",
-            "recorded_at": "2026-12-22T18:08:33Z"
+            "duration_ms": 4173,
+            "tail": ".                                                                        [100%]\n1 passed, 9 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.33s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.23s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.23s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.24s",
+            "recorded_at": "2026-12-22T18:25:41Z"
           }
         ]
       },
@@ -1030,7 +1030,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-12-22T18:10:01Z",
+        "ts": "2026-12-22T18:25:46Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -1040,35 +1040,35 @@
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:09:57Z"
+            "recorded_at": "2026-12-22T18:25:42Z"
           },
           {
             "cmd": "grep -qE '^def match_postings\\(' pipeline/jobs/search_store.py",
             "exit": 0,
             "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:09:57Z"
+            "recorded_at": "2026-12-22T18:25:42Z"
           },
           {
             "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/search_store.py",
             "exit": 0,
-            "duration_ms": 4,
+            "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:09:57Z"
+            "recorded_at": "2026-12-22T18:25:42Z"
           },
           {
             "cmd": "for t in test_rematch_inserts_and_removes_matches test_rematch_drops_match_past_posted_window test_match_postings_only_enabled_searches test_delete_search_removes_its_matches test_results_page_and_total test_results_sort_orders test_results_exclude_closed_postings test_mark_seen_and_unseen_only; do venv/bin/python -m pytest tests/test_jobs_search_store.py -q -k \"$t\" || exit 1; done",
             "exit": 0,
-            "duration_ms": 3637,
-            "tail": ".                                                                        [100%]\n1 passed, 8 deselected in 0.29s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.29s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.28s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.28s",
-            "recorded_at": "2026-12-22T18:10:01Z"
+            "duration_ms": 3539,
+            "tail": ".                                                                        [100%]\n1 passed, 8 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.27s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.27s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 8 deselected in 0.27s",
+            "recorded_at": "2026-12-22T18:25:45Z"
           },
           {
             "cmd": "for t in test_rematch_all_covers_every_enabled_search; do venv/bin/python -m pytest tests/test_jobs_search_store.py -q -k \"$t\" || exit 1; done",
             "exit": 0,
-            "duration_ms": 467,
-            "tail": ".                                                                        [100%]\n1 passed, 8 deselected in 0.28s",
-            "recorded_at": "2026-12-22T18:10:01Z"
+            "duration_ms": 445,
+            "tail": ".                                                                        [100%]\n1 passed, 8 deselected in 0.26s",
+            "recorded_at": "2026-12-22T18:25:46Z"
           }
         ]
       },
@@ -1128,7 +1128,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-12-22T18:07:56Z",
+        "ts": "2026-12-22T18:25:49Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -1136,37 +1136,37 @@
           {
             "cmd": "grep -qE '^def import_catalog\\(' pipeline/jobs/catalog.py",
             "exit": 0,
-            "duration_ms": 4,
+            "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:07:53Z"
+            "recorded_at": "2026-12-22T18:25:46Z"
           },
           {
             "cmd": "grep -qE 'kalil0321/ats-scrapers' pipeline/jobs/catalog.py",
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:07:53Z"
+            "recorded_at": "2026-12-22T18:25:46Z"
           },
           {
             "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/catalog.py",
             "exit": 0,
             "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:07:53Z"
+            "recorded_at": "2026-12-22T18:25:46Z"
           },
           {
             "cmd": "for t in test_import_adds_rows_per_kind test_import_is_idempotent test_import_keeps_dead_rows_dead test_failed_kind_does_not_stop_others test_workday_row_uses_board_id_from_url test_unmappable_row_is_skipped_and_counted; do venv/bin/python -m pytest tests/test_jobs_catalog.py -q -k \"$t\" || exit 1; done",
             "exit": 0,
-            "duration_ms": 2741,
-            "tail": ".                                                                        [100%]\n1 passed, 7 deselected in 0.27s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.25s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.26s",
-            "recorded_at": "2026-12-22T18:07:55Z"
+            "duration_ms": 2529,
+            "tail": ".                                                                        [100%]\n1 passed, 7 deselected in 0.25s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.25s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.24s",
+            "recorded_at": "2026-12-22T18:25:48Z"
           },
           {
             "cmd": "for t in test_dotted_and_encoded_slugs_are_kept_whole test_slug_that_is_a_url_is_skipped_and_counted; do venv/bin/python -m pytest tests/test_jobs_catalog.py -q -k \"$t\" || exit 1; done",
             "exit": 0,
-            "duration_ms": 901,
-            "tail": ".                                                                        [100%]\n1 passed, 7 deselected in 0.29s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.25s",
-            "recorded_at": "2026-12-22T18:07:56Z"
+            "duration_ms": 855,
+            "tail": ".                                                                        [100%]\n1 passed, 7 deselected in 0.25s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.24s",
+            "recorded_at": "2026-12-22T18:25:49Z"
           }
         ]
       },
@@ -1229,7 +1229,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-12-22T18:12:32Z",
+        "ts": "2026-12-22T18:25:57Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -1237,37 +1237,37 @@
           {
             "cmd": "grep -qE '^def sweep_catalog\\(' pipeline/jobs/sweep.py",
             "exit": 0,
-            "duration_ms": 5,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:12:24Z"
+            "recorded_at": "2026-12-22T18:25:49Z"
           },
           {
             "cmd": "grep -qE '\"catalog\"' pipeline/jobs/seeds.py",
             "exit": 0,
-            "duration_ms": 4,
+            "duration_ms": 6,
             "tail": "",
-            "recorded_at": "2026-12-22T18:12:24Z"
+            "recorded_at": "2026-12-22T18:25:49Z"
           },
           {
             "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/sweep.py",
             "exit": 0,
-            "duration_ms": 5,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:12:24Z"
+            "recorded_at": "2026-12-22T18:25:49Z"
           },
           {
             "cmd": "for t in test_matching_board_is_promoted_with_all_postings test_non_matching_board_writes_no_company_board_or_posting test_sweep_respects_budget_and_oldest_first test_three_failures_mark_board_dead test_no_enabled_search_sweeps_nothing test_existing_board_is_linked_not_duplicated test_muted_company_is_not_promoted test_second_sweep_creates_no_duplicates; do venv/bin/python -m pytest tests/test_jobs_sweep.py -q -k \"$t\" || exit 1; done",
             "exit": 0,
-            "duration_ms": 7149,
-            "tail": ".                                                                        [100%]\n1 passed, 7 deselected in 0.65s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.66s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.67s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.55s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.53s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.67s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.65s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.69s",
-            "recorded_at": "2026-12-22T18:12:32Z"
+            "duration_ms": 6969,
+            "tail": ".                                                                        [100%]\n1 passed, 7 deselected in 0.65s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.62s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.62s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.54s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.53s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.63s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.66s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.66s",
+            "recorded_at": "2026-12-22T18:25:56Z"
           },
           {
             "cmd": "venv/bin/python -m pytest tests/test_jobs_seeds.py -q",
             "exit": 0,
-            "duration_ms": 574,
-            "tail": "..................                                                       [100%]\n18 passed in 0.38s",
-            "recorded_at": "2026-12-22T18:12:32Z"
+            "duration_ms": 561,
+            "tail": "..................                                                       [100%]\n18 passed in 0.37s",
+            "recorded_at": "2026-12-22T18:25:57Z"
           }
         ]
       },
@@ -1331,7 +1331,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-12-22T18:13:33Z",
+        "ts": "2026-12-22T18:26:02Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -1341,42 +1341,42 @@
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:13:27Z"
+            "recorded_at": "2026-12-22T18:25:57Z"
           },
           {
             "cmd": "grep -qE 'rematch_all' api/scheduler.py",
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:13:28Z"
+            "recorded_at": "2026-12-22T18:25:57Z"
           },
           {
             "cmd": "grep -qE 'import_catalog' api/scheduler.py",
             "exit": 0,
-            "duration_ms": 5,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:13:28Z"
+            "recorded_at": "2026-12-22T18:25:57Z"
           },
           {
             "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" api/scheduler.py",
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:13:28Z"
+            "recorded_at": "2026-12-22T18:25:57Z"
           },
           {
             "cmd": "for t in test_jobs_refresh_runs_steps_in_order test_failing_step_does_not_stop_later_steps test_catalog_import_runs_only_when_empty_or_stale test_rematch_runs_after_scoring; do venv/bin/python -m pytest tests/test_scheduler_jobs.py -q -k \"$t\" || exit 1; done",
             "exit": 0,
-            "duration_ms": 4274,
-            "tail": ".                                                                        [100%]\n1 passed, 13 deselected in 0.82s\n.                                                                        [100%]\n1 passed, 13 deselected in 0.68s\n...                                                                      [100%]\n3 passed, 11 deselected in 0.65s\n.                                                                        [100%]\n1 passed, 13 deselected in 0.67s",
-            "recorded_at": "2026-12-22T18:13:32Z"
+            "duration_ms": 3693,
+            "tail": ".                                                                        [100%]\n1 passed, 13 deselected in 0.62s\n.                                                                        [100%]\n1 passed, 13 deselected in 0.63s\n...                                                                      [100%]\n3 passed, 11 deselected in 0.62s\n.                                                                        [100%]\n1 passed, 13 deselected in 0.64s",
+            "recorded_at": "2026-12-22T18:26:01Z"
           },
           {
             "cmd": "venv/bin/python -m pytest tests/test_scheduler_jobs.py -q",
             "exit": 0,
-            "duration_ms": 1042,
-            "tail": "..............                                                           [100%]\n14 passed in 0.71s",
-            "recorded_at": "2026-12-22T18:13:33Z"
+            "duration_ms": 936,
+            "tail": "..............                                                           [100%]\n14 passed in 0.66s",
+            "recorded_at": "2026-12-22T18:26:02Z"
           }
         ]
       },
@@ -1417,7 +1417,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-12-22T18:11:09Z",
+        "ts": "2026-12-22T18:26:05Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -1425,30 +1425,30 @@
           {
             "cmd": "grep -qE 'JobSearchMatch' pipeline/jobs/scoring.py",
             "exit": 0,
-            "duration_ms": 3,
+            "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:11:05Z"
+            "recorded_at": "2026-12-22T18:26:02Z"
           },
           {
             "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/scoring.py",
             "exit": 0,
-            "duration_ms": 5,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:11:05Z"
+            "recorded_at": "2026-12-22T18:26:02Z"
           },
           {
             "cmd": "for t in test_matched_postings_are_scored_first_under_cap test_single_shared_word_does_not_match_role test_all_role_words_in_title_match; do venv/bin/python -m pytest tests/test_jobs_scoring.py -q -k \"$t\" || exit 1; done",
             "exit": 0,
-            "duration_ms": 2721,
-            "tail": ".                                                                        [100%]\n1 passed, 24 deselected in 0.60s\n.                                                                        [100%]\n1 passed, 24 deselected in 0.55s\n.                                                                        [100%]\n1 passed, 24 deselected in 0.54s",
-            "recorded_at": "2026-12-22T18:11:08Z"
+            "duration_ms": 2253,
+            "tail": ".                                                                        [100%]\n1 passed, 24 deselected in 0.52s\n.                                                                        [100%]\n1 passed, 24 deselected in 0.50s\n.                                                                        [100%]\n1 passed, 24 deselected in 0.51s",
+            "recorded_at": "2026-12-22T18:26:04Z"
           },
           {
             "cmd": "venv/bin/python -m pytest tests/test_jobs_scoring.py -q",
             "exit": 0,
-            "duration_ms": 1116,
-            "tail": ".........................                                                [100%]\n25 passed in 0.76s",
-            "recorded_at": "2026-12-22T18:11:09Z"
+            "duration_ms": 958,
+            "tail": ".........................                                                [100%]\n25 passed in 0.68s",
+            "recorded_at": "2026-12-22T18:26:05Z"
           }
         ]
       },
@@ -1494,7 +1494,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-12-22T18:11:42Z",
+        "ts": "2026-12-22T18:26:11Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -1504,35 +1504,35 @@
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:11:35Z"
+            "recorded_at": "2026-12-22T18:26:05Z"
           },
           {
             "cmd": "grep -qE 'job_search\\.router' api/main.py",
             "exit": 0,
             "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:11:35Z"
+            "recorded_at": "2026-12-22T18:26:05Z"
           },
           {
             "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" api/routers/job_search.py",
             "exit": 0,
             "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:11:35Z"
+            "recorded_at": "2026-12-22T18:26:05Z"
           },
           {
             "cmd": "for t in test_create_search_matches_stored_postings_immediately test_update_search_rematches test_delete_search_removes_matches test_results_are_paged_with_total test_invalid_filters_return_422 test_run_now_rematches test_mark_seen_clears_unseen_count test_mutation_without_requested_with_header_is_rejected; do venv/bin/python -m pytest tests/test_api_job_search.py -q -k \"$t\" || exit 1; done",
             "exit": 0,
-            "duration_ms": 4909,
-            "tail": "ings.html\n1 passed, 7 deselected, 1 warning in 0.35s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 7 deselected, 1 warning in 0.40s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 7 deselected, 1 warning in 0.41s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 7 deselected, 1 warning in 0.34s",
-            "recorded_at": "2026-12-22T18:11:40Z"
+            "duration_ms": 4449,
+            "tail": "ings.html\n1 passed, 7 deselected, 1 warning in 0.36s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 7 deselected, 1 warning in 0.36s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 7 deselected, 1 warning in 0.38s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 7 deselected, 1 warning in 0.33s",
+            "recorded_at": "2026-12-22T18:26:10Z"
           },
           {
             "cmd": "venv/bin/python -m pytest tests/test_api_security.py -q",
             "exit": 0,
-            "duration_ms": 1570,
-            "tail": ".........................................................                [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n57 passed, 1 warning in 1.12s",
-            "recorded_at": "2026-12-22T18:11:42Z"
+            "duration_ms": 1410,
+            "tail": ".........................................................                [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n57 passed, 1 warning in 1.07s",
+            "recorded_at": "2026-12-22T18:26:11Z"
           }
         ]
       },
@@ -1592,7 +1592,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-12-22T18:13:07Z",
+        "ts": "2026-12-22T18:26:15Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -1602,35 +1602,35 @@
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:13:03Z"
+            "recorded_at": "2026-12-22T18:26:11Z"
           },
           {
             "cmd": "grep -qE '@router\\.get\\(\"/jobs/places\"' api/routers/job_search.py",
             "exit": 0,
-            "duration_ms": 4,
+            "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:13:03Z"
+            "recorded_at": "2026-12-22T18:26:11Z"
           },
           {
             "cmd": "grep -qE '@router\\.get\\(\"/jobs/catalog\"' api/routers/job_search.py",
             "exit": 0,
-            "duration_ms": 4,
+            "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:13:03Z"
+            "recorded_at": "2026-12-22T18:26:11Z"
           },
           {
             "cmd": "for t in test_preview_returns_total_and_sample_without_saving test_places_suggests_cities test_skills_lists_canonical_names test_catalog_status_counts_per_kind test_catalog_import_adds_rows; do venv/bin/python -m pytest tests/test_api_job_search_support.py -q -k \"$t\" || exit 1; done",
             "exit": 0,
-            "duration_ms": 2848,
-            "tail": "ings.html\n1 passed, 4 deselected, 1 warning in 0.43s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 4 deselected, 1 warning in 0.32s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 4 deselected, 1 warning in 0.33s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 4 deselected, 1 warning in 0.33s",
-            "recorded_at": "2026-12-22T18:13:06Z"
+            "duration_ms": 2779,
+            "tail": "ings.html\n1 passed, 4 deselected, 1 warning in 0.41s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 4 deselected, 1 warning in 0.31s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 4 deselected, 1 warning in 0.33s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 4 deselected, 1 warning in 0.32s",
+            "recorded_at": "2026-12-22T18:26:14Z"
           },
           {
             "cmd": "venv/bin/python -m pytest tests/test_api_job_search.py -q",
             "exit": 0,
-            "duration_ms": 813,
-            "tail": "........                                                                 [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n8 passed, 1 warning in 0.57s",
-            "recorded_at": "2026-12-22T18:13:07Z"
+            "duration_ms": 731,
+            "tail": "........                                                                 [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n8 passed, 1 warning in 0.53s",
+            "recorded_at": "2026-12-22T18:26:15Z"
           }
         ]
       },
@@ -1690,7 +1690,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-12-22T18:12:50Z",
+        "ts": "2026-12-22T18:26:23Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -1698,37 +1698,37 @@
           {
             "cmd": "grep -qE '@router\\.get\\(\"/jobs/postings/count\"' api/routers/jobs.py",
             "exit": 0,
-            "duration_ms": 5,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:12:42Z"
+            "recorded_at": "2026-12-22T18:26:15Z"
           },
           {
             "cmd": "grep -qE '@router\\.get\\(\"/jobs/postings/\\{id\\}\"' api/routers/jobs.py",
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:12:42Z"
+            "recorded_at": "2026-12-22T18:26:15Z"
           },
           {
             "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" api/routers/jobs.py",
             "exit": 0,
-            "duration_ms": 4,
+            "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:12:42Z"
+            "recorded_at": "2026-12-22T18:26:15Z"
           },
           {
             "cmd": "for t in test_postings_limit_and_offset test_postings_count_matches_filters test_posting_detail_includes_description_text test_posting_detail_unknown_id_is_404 test_posting_out_includes_parsed_fields test_rescan_uses_poll_board; do venv/bin/python -m pytest tests/test_api_jobs.py -q -k \"$t\" || exit 1; done",
             "exit": 0,
-            "duration_ms": 5892,
-            "tail": ".html\n1 passed, 27 deselected, 1 warning in 0.66s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 27 deselected, 1 warning in 0.60s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 27 deselected, 1 warning in 0.65s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 27 deselected, 1 warning in 0.66s",
-            "recorded_at": "2026-12-22T18:12:48Z"
+            "duration_ms": 5424,
+            "tail": ".html\n1 passed, 27 deselected, 1 warning in 0.62s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 27 deselected, 1 warning in 0.61s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 27 deselected, 1 warning in 0.61s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 27 deselected, 1 warning in 0.60s",
+            "recorded_at": "2026-12-22T18:26:20Z"
           },
           {
             "cmd": "venv/bin/python -m pytest tests/test_api_jobs.py -q",
             "exit": 0,
-            "duration_ms": 2437,
-            "tail": "............................                                             [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n28 passed, 1 warning in 1.43s",
-            "recorded_at": "2026-12-22T18:12:50Z"
+            "duration_ms": 2299,
+            "tail": "............................                                             [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n28 passed, 1 warning in 1.38s",
+            "recorded_at": "2026-12-22T18:26:22Z"
           }
         ]
       },
@@ -1773,7 +1773,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-12-22T18:11:16Z",
+        "ts": "2026-12-22T18:26:26Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -1783,35 +1783,35 @@
             "exit": 0,
             "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:11:13Z"
+            "recorded_at": "2026-12-22T18:26:23Z"
           },
           {
             "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/collectors/jobs.py",
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:11:13Z"
+            "recorded_at": "2026-12-22T18:26:23Z"
           },
           {
             "cmd": "for t in test_new_saved_search_match_is_emitted test_match_from_search_with_notify_off_is_not_emitted test_match_outside_window_is_not_emitted test_high_fit_posting_matched_by_search_is_emitted_once; do venv/bin/python -m pytest tests/test_collector_jobs.py -q -k \"$t\" || exit 1; done",
             "exit": 0,
-            "duration_ms": 1914,
-            "tail": ".                                                                        [100%]\n1 passed, 17 deselected in 0.29s\n.                                                                        [100%]\n1 passed, 17 deselected in 0.28s\n.                                                                        [100%]\n1 passed, 17 deselected in 0.27s\n.                                                                        [100%]\n1 passed, 17 deselected in 0.28s",
-            "recorded_at": "2026-12-22T18:11:14Z"
+            "duration_ms": 1732,
+            "tail": ".                                                                        [100%]\n1 passed, 17 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 17 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 17 deselected in 0.25s\n.                                                                        [100%]\n1 passed, 17 deselected in 0.26s",
+            "recorded_at": "2026-12-22T18:26:24Z"
           },
           {
             "cmd": "for t in test_search_matches_are_capped_with_summary_item; do venv/bin/python -m pytest tests/test_collector_jobs.py -q -k \"$t\" || exit 1; done",
             "exit": 0,
-            "duration_ms": 481,
-            "tail": ".                                                                        [100%]\n1 passed, 17 deselected in 0.29s",
-            "recorded_at": "2026-12-22T18:11:15Z"
+            "duration_ms": 452,
+            "tail": ".                                                                        [100%]\n1 passed, 17 deselected in 0.27s",
+            "recorded_at": "2026-12-22T18:26:25Z"
           },
           {
             "cmd": "venv/bin/python -m pytest tests/test_collector_jobs.py tests/test_health.py -q",
             "exit": 0,
-            "duration_ms": 1456,
-            "tail": "........................................................................ [ 85%]\n............                                                             [100%]\n84 passed in 1.25s",
-            "recorded_at": "2026-12-22T18:11:16Z"
+            "duration_ms": 1355,
+            "tail": "........................................................................ [ 85%]\n............                                                             [100%]\n84 passed in 1.14s",
+            "recorded_at": "2026-12-22T18:26:26Z"
           }
         ]
       },
@@ -1881,7 +1881,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-12-22T18:14:07Z",
+        "ts": "2026-12-22T18:26:30Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -1891,77 +1891,77 @@
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:14:03Z"
+            "recorded_at": "2026-12-22T18:26:26Z"
           },
           {
             "cmd": "grep -qE '/jobs/searches' web/composables/useJobSearchApi.ts",
             "exit": 0,
-            "duration_ms": 6,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:14:03Z"
+            "recorded_at": "2026-12-22T18:26:26Z"
           },
           {
             "cmd": "grep -qE '/jobs/places' web/composables/useJobSearchApi.ts",
             "exit": 0,
-            "duration_ms": 5,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:14:03Z"
+            "recorded_at": "2026-12-22T18:26:26Z"
           },
           {
             "cmd": "! grep -nE 'TODO|PLACEHOLDER' web/composables/useJobSearchApi.ts",
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:14:03Z"
+            "recorded_at": "2026-12-22T18:26:26Z"
           },
           {
             "cmd": "grep -qF 'lists saved searches' web/tests/useJobSearchApi.test.ts",
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:14:03Z"
+            "recorded_at": "2026-12-22T18:26:26Z"
           },
           {
             "cmd": "grep -qF 'creates a saved search' web/tests/useJobSearchApi.test.ts",
             "exit": 0,
-            "duration_ms": 5,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:14:03Z"
+            "recorded_at": "2026-12-22T18:26:26Z"
           },
           {
             "cmd": "grep -qF 'fetches a results page' web/tests/useJobSearchApi.test.ts",
             "exit": 0,
-            "duration_ms": 6,
+            "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:14:03Z"
+            "recorded_at": "2026-12-22T18:26:26Z"
           },
           {
             "cmd": "grep -qF 'previews filters without saving' web/tests/useJobSearchApi.test.ts",
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:14:03Z"
+            "recorded_at": "2026-12-22T18:26:26Z"
           },
           {
             "cmd": "grep -qF 'suggests places' web/tests/useJobSearchApi.test.ts",
             "exit": 0,
-            "duration_ms": 6,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:14:03Z"
+            "recorded_at": "2026-12-22T18:26:26Z"
           },
           {
             "cmd": "grep -qF 'reads catalog status' web/tests/useJobSearchApi.test.ts",
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:14:03Z"
+            "recorded_at": "2026-12-22T18:26:26Z"
           },
           {
             "cmd": "cd web && npx vitest run tests/useJobSearchApi.test.ts --reporter=dot",
             "exit": 0,
-            "duration_ms": 3775,
-            "tail": "\n RUN  v5.0.1 /home/lasswellt/Projects/signalslate/web\n\nstdout | tests/useJobSearchApi.test.ts\n<Suspense> is an experimental feature and its API will likely change.\n\n···············\n\n Test Files  1 passed (1)\n      Tests  15 passed (15)\n   Start at  13:14:04\n   Duration  2.52s (tests 86%, environment 9%, transform 2%, setup 1%)",
-            "recorded_at": "2026-12-22T18:14:07Z"
+            "duration_ms": 3034,
+            "tail": "\n RUN  v5.0.1 /home/lasswellt/Projects/signalslate/web\n\nstdout | tests/useJobSearchApi.test.ts\n<Suspense> is an experimental feature and its API will likely change.\n\n···············\n\n Test Files  1 passed (1)\n      Tests  15 passed (15)\n   Start at  13:26:28\n   Duration  1.87s (tests 84%, environment 11%, transform 3%, setup 2%)",
+            "recorded_at": "2026-12-22T18:26:29Z"
           }
         ]
       },
@@ -2032,7 +2032,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-12-22T18:15:54Z",
+        "ts": "2026-12-22T18:26:33Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -2042,56 +2042,56 @@
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:15:50Z"
+            "recorded_at": "2026-12-22T18:26:30Z"
           },
           {
             "cmd": "grep -qE 'radius' web/components/JobSearchFilterForm.vue",
             "exit": 0,
-            "duration_ms": 6,
+            "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:15:50Z"
+            "recorded_at": "2026-12-22T18:26:30Z"
           },
           {
             "cmd": "! grep -nE 'TODO|PLACEHOLDER' web/components/JobSearchFilterForm.vue",
             "exit": 0,
-            "duration_ms": 6,
+            "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:15:50Z"
+            "recorded_at": "2026-12-22T18:26:30Z"
           },
           {
             "cmd": "grep -qF 'emits updated filters when a title term is added' web/tests/JobSearchFilterForm.test.ts",
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:15:50Z"
+            "recorded_at": "2026-12-22T18:26:30Z"
           },
           {
             "cmd": "grep -qF 'adds a place with a radius' web/tests/JobSearchFilterForm.test.ts",
             "exit": 0,
-            "duration_ms": 6,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:15:50Z"
+            "recorded_at": "2026-12-22T18:26:30Z"
           },
           {
             "cmd": "grep -qF 'toggles workplace types' web/tests/JobSearchFilterForm.test.ts",
             "exit": 0,
-            "duration_ms": 6,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:15:50Z"
+            "recorded_at": "2026-12-22T18:26:30Z"
           },
           {
             "cmd": "grep -qF 'shows the live match count' web/tests/JobSearchFilterForm.test.ts",
             "exit": 0,
-            "duration_ms": 5,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:15:50Z"
+            "recorded_at": "2026-12-22T18:26:30Z"
           },
           {
             "cmd": "cd web && npx vitest run tests/JobSearchFilterForm.test.ts --reporter=dot",
             "exit": 0,
-            "duration_ms": 4505,
-            "tail": "\n RUN  v5.0.1 /home/lasswellt/Projects/signalslate/web\n\nstdout | tests/JobSearchFilterForm.test.ts\n<Suspense> is an experimental feature and its API will likely change.\n\n····\n\n Test Files  1 passed (1)\n      Tests  4 passed (4)\n   Start at  13:15:51\n   Duration  3.07s (tests 48%, transform 36%, import 7%, environment 7%, setup 1%)",
-            "recorded_at": "2026-12-22T18:15:54Z"
+            "duration_ms": 3641,
+            "tail": "\n RUN  v5.0.1 /home/lasswellt/Projects/signalslate/web\n\nstdout | tests/JobSearchFilterForm.test.ts\n<Suspense> is an experimental feature and its API will likely change.\n\n····\n\n Test Files  1 passed (1)\n      Tests  4 passed (4)\n   Start at  13:26:31\n   Duration  2.46s (tests 50%, transform 34%, environment 8%, import 6%, setup 1%)",
+            "recorded_at": "2026-12-22T18:26:33Z"
           }
         ]
       },
@@ -2171,7 +2171,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-12-22T18:17:56Z",
+        "ts": "2026-12-22T18:26:37Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -2181,70 +2181,70 @@
             "exit": 0,
             "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:17:52Z"
+            "recorded_at": "2026-12-22T18:26:33Z"
           },
           {
             "cmd": "grep -qE 'useJobSearchApi' web/pages/jobs/searches.vue",
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:17:52Z"
+            "recorded_at": "2026-12-22T18:26:33Z"
           },
           {
             "cmd": "grep -qE 'JobSearchFilterForm' web/pages/jobs/searches.vue",
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:17:52Z"
+            "recorded_at": "2026-12-22T18:26:33Z"
           },
           {
             "cmd": "! grep -nE 'TODO|PLACEHOLDER' web/pages/jobs/searches.vue",
             "exit": 0,
-            "duration_ms": 4,
+            "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:17:52Z"
+            "recorded_at": "2026-12-22T18:26:33Z"
           },
           {
             "cmd": "grep -qF 'lists saved searches with unseen counts' web/tests/job-searches.test.ts",
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:17:52Z"
+            "recorded_at": "2026-12-22T18:26:33Z"
           },
           {
             "cmd": "grep -qF 'creates a search from the dialog' web/tests/job-searches.test.ts",
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:17:52Z"
+            "recorded_at": "2026-12-22T18:26:34Z"
           },
           {
             "cmd": "grep -qF 'pages through results' web/tests/job-searches.test.ts",
             "exit": 0,
-            "duration_ms": 5,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:17:52Z"
+            "recorded_at": "2026-12-22T18:26:34Z"
           },
           {
             "cmd": "grep -qF 'marks results seen' web/tests/job-searches.test.ts",
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:17:52Z"
+            "recorded_at": "2026-12-22T18:26:34Z"
           },
           {
             "cmd": "grep -qF 'shows the empty state' web/tests/job-searches.test.ts",
             "exit": 0,
-            "duration_ms": 4,
+            "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:17:52Z"
+            "recorded_at": "2026-12-22T18:26:34Z"
           },
           {
             "cmd": "cd web && npx vitest run tests/job-searches.test.ts --reporter=dot",
             "exit": 0,
-            "duration_ms": 4106,
-            "tail": "\n RUN  v5.0.1 /home/lasswellt/Projects/signalslate/web\n\nstdout | tests/job-searches.test.ts\n<Suspense> is an experimental feature and its API will likely change.\n\n·······\n\n Test Files  1 passed (1)\n      Tests  7 passed (7)\n   Start at  13:17:53\n   Duration  2.80s (transform 50%, tests 32%, import 9%, environment 8%, setup 1%)",
-            "recorded_at": "2026-12-22T18:17:56Z"
+            "duration_ms": 3418,
+            "tail": "\n RUN  v5.0.1 /home/lasswellt/Projects/signalslate/web\n\nstdout | tests/job-searches.test.ts\n<Suspense> is an experimental feature and its API will likely change.\n\n·······\n\n Test Files  1 passed (1)\n      Tests  7 passed (7)\n   Start at  13:26:35\n   Duration  2.27s (transform 51%, tests 32%, environment 9%, import 7%, setup 1%)",
+            "recorded_at": "2026-12-22T18:26:37Z"
           }
         ]
       },
@@ -2308,7 +2308,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-12-22T18:19:21Z",
+        "ts": "2026-12-22T18:26:41Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -2316,44 +2316,44 @@
           {
             "cmd": "grep -qE 'data-testid=\"job-catalog-card\"' web/components/JobCatalogCard.vue",
             "exit": 0,
-            "duration_ms": 5,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:19:17Z"
+            "recorded_at": "2026-12-22T18:26:37Z"
           },
           {
             "cmd": "grep -qE 'JobCatalogCard' web/pages/jobs/searches.vue",
             "exit": 0,
-            "duration_ms": 5,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:19:17Z"
+            "recorded_at": "2026-12-22T18:26:37Z"
           },
           {
             "cmd": "! grep -nE 'TODO|PLACEHOLDER' web/components/JobCatalogCard.vue",
             "exit": 0,
-            "duration_ms": 4,
+            "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:19:18Z"
+            "recorded_at": "2026-12-22T18:26:37Z"
           },
           {
             "cmd": "grep -qF 'shows catalog counts per ATS' web/tests/JobCatalogCard.test.ts",
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:19:18Z"
+            "recorded_at": "2026-12-22T18:26:37Z"
           },
           {
             "cmd": "grep -qF 'imports the catalog on click' web/tests/JobCatalogCard.test.ts",
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:19:18Z"
+            "recorded_at": "2026-12-22T18:26:37Z"
           },
           {
             "cmd": "cd web && npx vitest run tests/JobCatalogCard.test.ts tests/job-searches.test.ts --reporter=dot",
             "exit": 0,
-            "duration_ms": 3526,
-            "tail": "\n RUN  v5.0.1 /home/lasswellt/Projects/signalslate/web\n\nstdout | tests/job-searches.test.ts\n<Suspense> is an experimental feature and its API will likely change.\n\nstdout | tests/JobCatalogCard.test.ts\n<Suspense> is an experimental feature and its API will likely change.\n\n··········\n\n Test Files  2 passed (2)\n      Tests  10 passed (10)\n   Start at  13:19:19\n   Duration  2.34s (transform 47%, tests 34%, environment 9%, import 8%, setup 2%)\n\n  Transform  transforming modules took 2.05s · 47% of tracked time, re-done on every run\n             persist transforms across runs with fsModuleCache: true\n             learn more: https://vitest.dev/guide/improving-performance#caching-between-reruns",
-            "recorded_at": "2026-12-22T18:19:21Z"
+            "duration_ms": 3576,
+            "tail": "\n RUN  v5.0.1 /home/lasswellt/Projects/signalslate/web\n\nstdout | tests/job-searches.test.ts\n<Suspense> is an experimental feature and its API will likely change.\n\nstdout | tests/JobCatalogCard.test.ts\n<Suspense> is an experimental feature and its API will likely change.\n\n··········\n\n Test Files  2 passed (2)\n      Tests  10 passed (10)\n   Start at  13:26:38\n   Duration  2.35s (transform 47%, tests 34%, environment 9%, import 8%, setup 1%)\n\n  Transform  transforming modules took 2.06s · 47% of tracked time, re-done on every run\n             persist transforms across runs with fsModuleCache: true\n             learn more: https://vitest.dev/guide/improving-performance#caching-between-reruns",
+            "recorded_at": "2026-12-22T18:26:41Z"
           }
         ]
       },
@@ -2397,7 +2397,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-12-22T18:14:25Z",
+        "ts": "2026-12-22T18:26:42Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -2405,9 +2405,9 @@
           {
             "cmd": "for t in test_search_first_flow_end_to_end; do venv/bin/python -m pytest tests/test_jobs_search_e2e.py -q -k \"$t\" || exit 1; done",
             "exit": 0,
-            "duration_ms": 1086,
+            "duration_ms": 1119,
             "tail": ".                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 1 warning in 0.80s",
-            "recorded_at": "2026-12-22T18:14:25Z"
+            "recorded_at": "2026-12-22T18:26:42Z"
           }
         ]
       },
@@ -2472,7 +2472,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-12-22T18:20:53Z",
+        "ts": "2026-12-22T18:26:42Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -2480,51 +2480,51 @@
           {
             "cmd": "grep -qE 'Saved searches' README.md",
             "exit": 0,
-            "duration_ms": 5,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:20:53Z"
+            "recorded_at": "2026-12-22T18:26:42Z"
           },
           {
             "cmd": "grep -qE 'GeoNames' README.md",
             "exit": 0,
-            "duration_ms": 5,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:20:53Z"
+            "recorded_at": "2026-12-22T18:26:42Z"
           },
           {
             "cmd": "grep -qE 'kalil0321/ats-scrapers' README.md",
             "exit": 0,
-            "duration_ms": 5,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:20:53Z"
+            "recorded_at": "2026-12-22T18:26:42Z"
           },
           {
             "cmd": "grep -qE 'JOBS_SWEEP_BOARDS_PER_RUN' README.md",
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:20:53Z"
+            "recorded_at": "2026-12-22T18:26:42Z"
           },
           {
             "cmd": "grep -qE 'JOBS_RESOLVE_RETRY_DAYS' README.md",
             "exit": 0,
-            "duration_ms": 5,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:20:53Z"
+            "recorded_at": "2026-12-22T18:26:42Z"
           },
           {
             "cmd": "grep -qiE 'saved search' CHANGELOG.md",
             "exit": 0,
-            "duration_ms": 5,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:20:53Z"
+            "recorded_at": "2026-12-22T18:26:42Z"
           },
           {
             "cmd": "grep -qE '3\\.12' README.md",
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:20:53Z"
+            "recorded_at": "2026-12-22T18:26:42Z"
           }
         ]
       },
@@ -2565,7 +2565,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-12-22T18:10:59Z",
+        "ts": "2026-12-22T18:26:46Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -2573,30 +2573,30 @@
           {
             "cmd": "grep -qE 'match_postings' pipeline/jobs/inventory.py",
             "exit": 0,
-            "duration_ms": 6,
+            "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:10:55Z"
+            "recorded_at": "2026-12-22T18:26:42Z"
           },
           {
             "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/inventory.py",
             "exit": 0,
             "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:10:55Z"
+            "recorded_at": "2026-12-22T18:26:42Z"
           },
           {
             "cmd": "for t in test_poll_all_records_match_for_enabled_search test_poll_board_records_no_match_for_disabled_search test_closed_posting_gets_no_new_match; do venv/bin/python -m pytest tests/test_jobs_inventory.py -q -k \"$t\" || exit 1; done",
             "exit": 0,
-            "duration_ms": 2809,
-            "tail": ".                                                                        [100%]\n1 passed, 29 deselected in 0.72s\n.                                                                        [100%]\n1 passed, 29 deselected in 0.67s\n.                                                                        [100%]\n1 passed, 29 deselected in 0.57s",
-            "recorded_at": "2026-12-22T18:10:58Z"
+            "duration_ms": 2642,
+            "tail": ".                                                                        [100%]\n1 passed, 29 deselected in 0.65s\n.                                                                        [100%]\n1 passed, 29 deselected in 0.65s\n.                                                                        [100%]\n1 passed, 29 deselected in 0.56s",
+            "recorded_at": "2026-12-22T18:26:45Z"
           },
           {
             "cmd": "venv/bin/python -m pytest tests/test_jobs_inventory.py -q",
             "exit": 0,
-            "duration_ms": 1511,
-            "tail": "..............................                                           [100%]\n30 passed in 1.15s",
-            "recorded_at": "2026-12-22T18:10:59Z"
+            "duration_ms": 1459,
+            "tail": "..............................                                           [100%]\n30 passed in 1.11s",
+            "recorded_at": "2026-12-22T18:26:46Z"
           }
         ]
       },
@@ -2657,7 +2657,7 @@
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": {
-        "ts": "2026-12-22T18:14:16Z",
+        "ts": "2026-12-22T18:26:50Z",
         "ok": true,
         "failed": "",
         "tail": "",
@@ -2665,63 +2665,329 @@
           {
             "cmd": "grep -qE 'description_text' web/components/JobDetailDialog.vue",
             "exit": 0,
-            "duration_ms": 5,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:14:12Z"
+            "recorded_at": "2026-12-22T18:26:46Z"
           },
           {
             "cmd": "! grep -nE 'v-html' web/components/JobDetailDialog.vue",
             "exit": 0,
-            "duration_ms": 6,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:14:12Z"
+            "recorded_at": "2026-12-22T18:26:46Z"
           },
           {
             "cmd": "grep -qE '/jobs/postings/count' web/composables/useJobsApi.ts",
             "exit": 0,
             "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:14:12Z"
+            "recorded_at": "2026-12-22T18:26:46Z"
           },
           {
             "cmd": "grep -qF 'shows the posting description as plain text' web/tests/JobDetailDialog.test.ts",
             "exit": 0,
             "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:14:12Z"
+            "recorded_at": "2026-12-22T18:26:46Z"
           },
           {
             "cmd": "grep -qF 'shows pay, seniority and skills' web/tests/JobDetailDialog.test.ts",
             "exit": 0,
-            "duration_ms": 4,
+            "duration_ms": 5,
             "tail": "",
-            "recorded_at": "2026-12-22T18:14:12Z"
+            "recorded_at": "2026-12-22T18:26:47Z"
           },
           {
             "cmd": "grep -qF 'pages through postings using the count route' web/tests/jobs.test.ts",
             "exit": 0,
-            "duration_ms": 5,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:14:12Z"
+            "recorded_at": "2026-12-22T18:26:47Z"
           },
           {
             "cmd": "grep -qF 'countPostings calls the count route with the same filters' web/tests/useJobsApi.test.ts",
             "exit": 0,
-            "duration_ms": 5,
+            "duration_ms": 4,
             "tail": "",
-            "recorded_at": "2026-12-22T18:14:12Z"
+            "recorded_at": "2026-12-22T18:26:47Z"
           },
           {
             "cmd": "cd web && npx vitest run tests/JobDetailDialog.test.ts tests/jobs.test.ts tests/useJobsApi.test.ts --reporter=dot",
             "exit": 0,
-            "duration_ms": 3648,
-            "tail": "\n RUN  v5.0.1 /home/lasswellt/Projects/signalslate/web\n\nstdout | tests/useJobsApi.test.ts\n<Suspense> is an experimental feature and its API will likely change.\n\nstdout | tests/JobDetailDialog.test.ts\n<Suspense> is an experimental feature and its API will likely change.\n\n···························stdout | tests/jobs.test.ts\n<Suspense> is an experimental feature and its API will likely change.\n\n·························\n\n Test Files  3 passed (3)\n      Tests  52 passed (52)\n   Start at  13:14:13\n   Duration  2.38s (transform 48%, tests 32%, environment 12%, import 6%, setup 2%)\n\n  Transform  transforming modules took 3.07s · 48% of tracked time, re-done on every run\n             persist transforms across runs with fsModuleCache: true\n             learn more: https://vitest.dev/guide/improving-performance#caching-between-reruns",
-            "recorded_at": "2026-12-22T18:14:16Z"
+            "duration_ms": 3409,
+            "tail": "\n RUN  v5.0.1 /home/lasswellt/Projects/signalslate/web\n\nstdout | tests/useJobsApi.test.ts\n<Suspense> is an experimental feature and its API will likely change.\n\nstdout | tests/JobDetailDialog.test.ts\n<Suspense> is an experimental feature and its API will likely change.\n\n···························stdout | tests/jobs.test.ts\n<Suspense> is an experimental feature and its API will likely change.\n\n··························\n\n Test Files  3 passed (3)\n      Tests  53 passed (53)\n   Start at  13:26:48\n   Duration  2.23s (transform 48%, tests 34%, environment 10%, import 6%, setup 2%)\n\n  Transform  transforming modules took 2.87s · 48% of tracked time, re-done on every run\n             persist transforms across runs with fsModuleCache: true\n             learn more: https://vitest.dev/guide/improving-performance#caching-between-reruns",
+            "recorded_at": "2026-12-22T18:26:50Z"
           }
         ]
       },
       "origin": "plan",
       "notes": "JobDetailDialog fetches GET /jobs/postings/{id} for description_text and renders it as plain text (never v-html: descriptions are untrusted). Postings page uses limit/offset and GET /jobs/postings/count with a pager. useJobsApi gains getPosting, countPostings and paging params; type names stay Job-prefixed. Test titles (grepped in verify): in JobDetailDialog.test.ts 'shows the posting description as plain text' and 'shows pay, seniority and skills'; in jobs.test.ts 'pages through postings using the count route'; in useJobsApi.test.ts 'countPostings calls the count route with the same filters'. Supersedes T-024 (plan review R2-4: web/tests/useJobsApi.test.ts must be owned by this task)."
+    },
+    {
+      "id": "T-030",
+      "title": "Bound text parsing cost and fix dropped salary ranges",
+      "role": "backend",
+      "files": [
+        "pipeline/jobs/skills.py",
+        "pipeline/jobs/normalize.py",
+        "pipeline/jobs/geo.py",
+        "tests/test_jobs_skills.py",
+        "tests/test_jobs_normalize.py",
+        "tests/test_jobs_geo.py"
+      ],
+      "depends_on": [
+        "T-027"
+      ],
+      "verify": [
+        {
+          "cmd": "for t in test_extract_skills_is_linear_on_repeated_short_names; do venv/bin/python -m pytest tests/test_jobs_skills.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "for t in test_salary_range_followed_by_bonus_text_is_kept test_signing_bonus_alone_is_still_not_pay; do venv/bin/python -m pytest tests/test_jobs_normalize.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "for t in test_long_title_and_location_are_bounded; do venv/bin/python -m pytest tests/test_jobs_geo.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/skills.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "venv/bin/python -m pytest tests/test_jobs_skills.py tests/test_jobs_normalize.py tests/test_jobs_geo.py tests/test_jobs_inventory.py -q",
+          "timeout": 300
+        }
+      ],
+      "passes": true,
+      "status": "done",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": {
+        "ts": "2026-12-22T18:33:43Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "for t in test_extract_skills_is_linear_on_repeated_short_names; do venv/bin/python -m pytest tests/test_jobs_skills.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 2058,
+            "tail": ".                                                                        [100%]\n1 passed, 5 deselected in 1.86s",
+            "recorded_at": "2026-12-22T18:33:38Z"
+          },
+          {
+            "cmd": "for t in test_salary_range_followed_by_bonus_text_is_kept test_signing_bonus_alone_is_still_not_pay; do venv/bin/python -m pytest tests/test_jobs_normalize.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 900,
+            "tail": ".....                                                                    [100%]\n5 passed, 44 deselected in 0.27s\n....                                                                     [100%]\n4 passed, 45 deselected in 0.25s",
+            "recorded_at": "2026-12-22T18:33:39Z"
+          },
+          {
+            "cmd": "for t in test_long_title_and_location_are_bounded; do venv/bin/python -m pytest tests/test_jobs_geo.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 601,
+            "tail": ".                                                                        [100%]\n1 passed, 8 deselected in 0.37s",
+            "recorded_at": "2026-12-22T18:33:39Z"
+          },
+          {
+            "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/skills.py",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:33:39Z"
+          },
+          {
+            "cmd": "venv/bin/python -m pytest tests/test_jobs_skills.py tests/test_jobs_normalize.py tests/test_jobs_geo.py tests/test_jobs_inventory.py -q",
+            "exit": 0,
+            "duration_ms": 3199,
+            "tail": "........................................................................ [ 76%]\n......................                                                   [100%]\n94 passed in 2.78s",
+            "recorded_at": "2026-12-22T18:33:43Z"
+          }
+        ]
+      },
+      "origin": "check",
+      "notes": "Check findings S1, S6, F-2 (all measured). (S1) pipeline/jobs/skills.py _short_name_in_context is quadratic: each C/R/Go hit slices text[:start] and text[end:] and regex-searches the whole prefix; extract_skills('R '*32000) takes 10 s. Search a bounded window before the match (about 64 chars) and use pattern.match(text, pos) after it; extract_skills must be near-linear: 200 KB of 'R ' repeated in under 2 s. Also only scan the first 100,000 chars of a text. (S6) title and location come from job boards with no length cap and hit quadratic code: geo _TRAILING_FILLER.sub on long whitespace runs, list-membership dedupe of places, normalize 'chief\\b.*\\bofficer' on a long title. Collapse whitespace and truncate title and location to 500 chars before parsing (inside parse_location and parse_seniority), dedupe places with a set (keep order); parse_location('a'+' '*8000+'b'), a location with 8000 ';' segments, and parse_seniority('chief '*40000) must each finish in under 0.5 s. html_to_text output is capped at 100,000 chars. (F-2) parse_salary drops clear ranges when a word like bonus follows after punctuation: these must all return 120000-150000 (or 90000-110000): '$120K – $150K • Offers Bonus', '$120,000 - $150,000 + bonus', '$120,000 - $150,000 plus bonus and equity', '$120,000 - $150,000 per year. Annual bonus eligible.', '$90,000 - $110,000 per year. We raised $5M'. Apply the after-amount not-pay guard only when the noun directly modifies the amount (spaces plus at most one word, no punctuation, newline, +, • or 'plus' between), and never for a range or an amount with a stated period. '$10,000 signing bonus' and '$5M in funding' still return nothing. Keep every existing test passing unchanged. Tests: test_extract_skills_is_linear_on_repeated_short_names, test_salary_range_followed_by_bonus_text_is_kept, test_signing_bonus_alone_is_still_not_pay, test_long_title_and_location_are_bounded."
+    },
+    {
+      "id": "T-031",
+      "title": "Isolate bad postings and boards; keep the sweep off the write lock",
+      "role": "backend",
+      "files": [
+        "pipeline/jobs/inventory.py",
+        "pipeline/jobs/sweep.py",
+        "pipeline/jobs/search_store.py",
+        "tests/test_jobs_inventory.py",
+        "tests/test_jobs_sweep.py",
+        "tests/test_jobs_search_store.py"
+      ],
+      "depends_on": [
+        "T-027"
+      ],
+      "verify": [
+        {
+          "cmd": "for t in test_bad_posting_does_not_stop_later_boards test_duplicate_external_id_in_one_listing_is_stored_once test_non_http_apply_url_is_not_stored; do venv/bin/python -m pytest tests/test_jobs_inventory.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "for t in test_promotion_does_not_merge_into_followed_company test_promotion_normalizes_before_first_write; do venv/bin/python -m pytest tests/test_jobs_sweep.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "for t in test_muted_company_postings_do_not_match; do venv/bin/python -m pytest tests/test_jobs_search_store.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/sweep.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "venv/bin/python -m pytest tests/test_jobs_inventory.py tests/test_jobs_sweep.py tests/test_jobs_search_store.py tests/test_jobs_search_e2e.py tests/test_api_jobs.py -q",
+          "timeout": 300
+        }
+      ],
+      "passes": true,
+      "status": "done",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": {
+        "ts": "2026-12-22T18:35:47Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "for t in test_bad_posting_does_not_stop_later_boards test_duplicate_external_id_in_one_listing_is_stored_once test_non_http_apply_url_is_not_stored; do venv/bin/python -m pytest tests/test_jobs_inventory.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 2875,
+            "tail": ".                                                                        [100%]\n1 passed, 32 deselected in 0.69s\n.                                                                        [100%]\n1 passed, 32 deselected in 0.65s\n.                                                                        [100%]\n1 passed, 32 deselected in 0.67s",
+            "recorded_at": "2026-12-22T18:35:41Z"
+          },
+          {
+            "cmd": "for t in test_promotion_does_not_merge_into_followed_company test_promotion_normalizes_before_first_write; do venv/bin/python -m pytest tests/test_jobs_sweep.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 1951,
+            "tail": ".                                                                        [100%]\n1 passed, 9 deselected in 0.67s\n.                                                                        [100%]\n1 passed, 9 deselected in 0.66s",
+            "recorded_at": "2026-12-22T18:35:43Z"
+          },
+          {
+            "cmd": "for t in test_muted_company_postings_do_not_match; do venv/bin/python -m pytest tests/test_jobs_search_store.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 479,
+            "tail": ".                                                                        [100%]\n1 passed, 9 deselected in 0.29s",
+            "recorded_at": "2026-12-22T18:35:43Z"
+          },
+          {
+            "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/sweep.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:35:43Z"
+          },
+          {
+            "cmd": "venv/bin/python -m pytest tests/test_jobs_inventory.py tests/test_jobs_sweep.py tests/test_jobs_search_store.py tests/test_jobs_search_e2e.py tests/test_api_jobs.py -q",
+            "exit": 0,
+            "duration_ms": 3470,
+            "tail": "........................................................................ [ 87%]\n..........                                                               [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n82 passed, 1 warning in 2.51s",
+            "recorded_at": "2026-12-22T18:35:47Z"
+          }
+        ]
+      },
+      "origin": "check",
+      "notes": "Check findings S2, F-4, S3, S5, F-5, F-6, S12. (S2, F-4) poll_all has no per-board isolation beyond list_postings: one posting with a malformed url ('http://['), a wrong-typed field (employment_type={'a':1}, workplace_type=5) or a board listing the same external_id twice raises out of the upsert/commit and aborts every later board. In poll_board wrap upsert+commit in try/except: roll back, set board.last_error to the exception class name, commit that, count boards_failed, continue. Coerce non-str adapter text fields to None before use, and de-duplicate raw postings by external_id (first wins). (S12) store apply_url only when its scheme is http or https; a posting with any other scheme is skipped (not stored) and counted. (S3) sweep._promote flushes the catalog row update (taking the SQLite write lock) and then normalizes every posting before commit: 500 postings held the lock 15.8 s. Do all normalization before the first write in a transaction (in sweep and in poll_board: build the normalized values for every raw posting first, with no pending session changes, then write and commit), so the write lock covers only inserts. (S5) _promote merges an untrusted catalog name into an existing followed company by case-insensitive name: for a catalog promotion never attach a board to an existing company whose source is not 'catalog'; create a separate catalog company (same display name is fine) instead; pipeline/jobs/seeds.py is not in scope, so do this in sweep.py without changing add_company. (F-5) search_store._open_postings and search_results exclude postings of companies with status 'muted'. (F-6) in the sweep, test the cheap title filters (title_any, title_none) against the raw title before calling full normalization, so non-matching postings are not normalized. Keep every existing test passing unchanged. Tests: test_bad_posting_does_not_stop_later_boards, test_duplicate_external_id_in_one_listing_is_stored_once, test_non_http_apply_url_is_not_stored (tests/test_jobs_inventory.py); test_promotion_does_not_merge_into_followed_company, test_promotion_normalizes_before_first_write (tests/test_jobs_sweep.py); test_muted_company_postings_do_not_match (tests/test_jobs_search_store.py)."
+    },
+    {
+      "id": "T-032",
+      "title": "Assist client by-id lookup, catalog dead count, input bounds",
+      "role": "backend",
+      "files": [
+        "pipeline/jobs/assist/client.py",
+        "api/routers/job_search.py",
+        "api/routers/jobs.py",
+        "pipeline/jobs/search.py",
+        "pipeline/jobs/catalog.py",
+        "tests/test_check_fixes_api.py"
+      ],
+      "depends_on": [
+        "T-027"
+      ],
+      "verify": [
+        {
+          "cmd": "for t in test_assist_client_finds_posting_beyond_first_page test_catalog_dead_count_counts_every_dead_row test_infinite_radius_is_rejected_and_nothing_is_saved test_oversized_id_is_422 test_search_name_and_term_bounds test_second_import_request_reuses_running_import test_catalog_skips_slugs_that_rewrite_the_path; do venv/bin/python -m pytest tests/test_check_fixes_api.py -q -k \"$t\" || exit 1; done",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE 'postings/\\{' pipeline/jobs/assist/client.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'allow_inf_nan=False' pipeline/jobs/search.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "venv/bin/python -m pytest tests/test_api_job_search.py tests/test_api_job_search_support.py tests/test_api_jobs.py tests/test_jobs_catalog.py tests/test_jobs_search.py -q",
+          "timeout": 300
+        },
+        {
+          "cmd": "venv/bin/python -m pytest tests -q -p no:cacheprovider -k assist",
+          "timeout": 300
+        }
+      ],
+      "passes": true,
+      "status": "done",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": {
+        "ts": "2026-12-22T18:34:29Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "for t in test_assist_client_finds_posting_beyond_first_page test_catalog_dead_count_counts_every_dead_row test_infinite_radius_is_rejected_and_nothing_is_saved test_oversized_id_is_422 test_search_name_and_term_bounds test_second_import_request_reuses_running_import test_catalog_skips_slugs_that_rewrite_the_path; do venv/bin/python -m pytest tests/test_check_fixes_api.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 8471,
+            "tail": "ings.html\n1 passed, 6 deselected, 1 warning in 0.76s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 6 deselected, 1 warning in 0.77s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 6 deselected, 1 warning in 1.37s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 6 deselected, 1 warning in 0.75s",
+            "recorded_at": "2026-12-22T18:34:15Z"
+          },
+          {
+            "cmd": "grep -qE 'postings/\\{' pipeline/jobs/assist/client.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:34:15Z"
+          },
+          {
+            "cmd": "grep -qE 'allow_inf_nan=False' pipeline/jobs/search.py",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:34:15Z"
+          },
+          {
+            "cmd": "venv/bin/python -m pytest tests/test_api_job_search.py tests/test_api_job_search_support.py tests/test_api_jobs.py tests/test_jobs_catalog.py tests/test_jobs_search.py -q",
+            "exit": 0,
+            "duration_ms": 2840,
+            "tail": "...........................................................              [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n59 passed, 1 warning in 1.98s",
+            "recorded_at": "2026-12-22T18:34:18Z"
+          },
+          {
+            "cmd": "venv/bin/python -m pytest tests -q -p no:cacheprovider -k assist",
+            "exit": 0,
+            "duration_ms": 10681,
+            "tail": "........................................................................ [ 64%]\n.......................................                                  [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n111 passed, 3538 deselected, 1 warning in 10.01s",
+            "recorded_at": "2026-12-22T18:34:29Z"
+          }
+        ]
+      },
+      "origin": "check",
+      "notes": "Check findings F-1, F-3, S4, S7, S8, S9, S13. (F-1, regression) GET /jobs/postings now defaults to limit=100 but pipeline/jobs/assist/client.py fetch_application() still lists postings with no params and scans for the application's posting id, so a posting outside the 100 most recently seen comes back None and the runner fails after claiming the application. Use GET /api/jobs/postings/{posting_id} (exists now), map 404 to posting=None as before, fix the module docstring that says no by-id lookup exists. Read the existing assist client tests first and keep them passing (update only fakes that served the old list call, without weakening assertions). (F-3) GET /jobs/catalog reports at most 1 dead board per kind: func.sum over a Boolean stays Boolean. Sum an integer case expression. (S4) JobSearchFilters radius_km accepts infinity, which is stored as null and breaks the saved search (500 after the row is committed): Field(gt=0, le=20040, allow_inf_nan=False); lat in [-90, 90], lon in [-180, 180], finite. (S8) bounds: search name 1..200 chars; every term/label/skill string max 200 chars; every list max 100 entries; reject with 422. (S7) id path parameters on the job_search routes and GET /jobs/postings/{id} take Path(ge=1, le=2**63-1) so an oversized id is 422, not 500. (S9) the catalog import route must not queue a second import while one is running: keep the in-flight future; a POST during a running import waits on that same future (same 60 s wait and 504 behavior) instead of submitting another. (S13) catalog import skips (and counts as skipped) slugs containing '/', '\\\\', '?' or '#', or equal to '.' or '..'; dots inside a slug and %xx stay allowed. New tests go in tests/test_check_fixes_api.py (follow tests/test_api_job_search.py for the client fixture): test_assist_client_finds_posting_beyond_first_page (real AssistClient over a TestClient, 101 postings), test_catalog_dead_count_counts_every_dead_row (5 dead of 7), test_infinite_radius_is_rejected_and_nothing_is_saved, test_oversized_id_is_422, test_search_name_and_term_bounds, test_second_import_request_reuses_running_import, test_catalog_skips_slugs_that_rewrite_the_path.",
+      "reuse": {
+        "decision": "create",
+        "searched": "ls tests/",
+        "candidates": []
+      }
     }
   ]
 }

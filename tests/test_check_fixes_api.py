@@ -174,3 +174,54 @@ def test_catalog_skips_slugs_that_rewrite_the_path():
 
     assert (summary.added, summary.skipped) == (len(good), len(bad))
     assert sorted(stored) == sorted(good)
+
+
+def test_muted_company_matches_leave_the_search_counts(tmp_path, monkeypatch):
+    """The list badge must equal what the results page shows, and results hide muted companies."""
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from sqlmodel import SQLModel, create_engine
+
+    from api.routers import job_search
+    from api.security import install_security
+    from pipeline import db
+    from pipeline.db import JobBoard, JobCompany, JobPosting
+
+    engine = create_engine(f"sqlite:///{tmp_path / 'muted.db'}", connect_args={"check_same_thread": False})
+    monkeypatch.setattr(db, "engine", engine)
+    SQLModel.metadata.create_all(engine)
+    with db.get_session() as session:
+        for n, status in enumerate(("active", "muted")):
+            company = JobCompany(name=f"Co {n}", source="manual", status=status)
+            session.add(company)
+            session.commit()
+            board = JobBoard(company_id=company.id, ats_kind="greenhouse", board_id=f"co{n}", resolved_by="manual", confidence=1.0)
+            session.add(board)
+            session.commit()
+            session.add(JobPosting(board_id=board.id, external_id="1", title="Data Engineer",
+                                   apply_url="https://co.example/apply", content_hash="h"))
+            session.commit()
+        muted_id = company.id
+    app = FastAPI()
+    install_security(app, allowed_origins=["https://ui.example.com"])
+    app.include_router(job_search.router, prefix="/api")
+    client = TestClient(app, headers={"X-Requested-With": "signalslate"})
+
+    # Matched while both companies were active, then one is muted.
+    with db.get_session() as session:
+        company = session.get(JobCompany, muted_id)
+        company.status = "active"
+        session.add(company)
+        session.commit()
+    created = client.post("/api/jobs/searches", json={"name": "Engineers", "filters": {"title_any": ["engineer"]}}).json()
+    with db.get_session() as session:
+        company = session.get(JobCompany, muted_id)
+        company.status = "muted"
+        session.add(company)
+        session.commit()
+
+    listed = next(row for row in client.get("/api/jobs/searches").json() if row["id"] == created["id"])
+    results = client.get(f"/api/jobs/searches/{created['id']}/results").json()
+    assert results["total"] == 1
+    counts = {key: value for key, value in listed.items() if isinstance(value, int) and key != "id"}
+    assert 2 not in counts.values(), counts

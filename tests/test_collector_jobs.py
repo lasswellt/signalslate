@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
-from sqlmodel import SQLModel, create_engine
+from sqlmodel import SQLModel, create_engine, select
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -355,3 +355,14 @@ def test_search_matches_are_capped_with_summary_item(temp_db):
     assert len(summaries) == 1
     assert summaries[0].payload["search_id"] == search_id
     assert summaries[0].payload["remaining"] == 3
+
+
+def test_match_from_muted_company_is_not_emitted(temp_db):
+    _seed_match()
+    with db.get_session() as session:
+        for company in session.exec(select(JobCompany)).all():
+            company.status = "muted"
+            session.add(company)
+        session.commit()
+
+    assert collect_jobs(SINCE, UNTIL).items == []

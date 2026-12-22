@@ -194,7 +194,10 @@ def _counts(session: Session) -> dict[int, tuple[int, int]]:
             func.count() - func.count(col(JobSearchMatch.seen_at)),
         )
         .join(JobPosting, col(JobPosting.id) == JobSearchMatch.posting_id)
-        .where(col(JobPosting.closed_at).is_(None))
+        .join(JobBoard, col(JobBoard.id) == JobPosting.board_id)
+        .join(JobCompany, col(JobCompany.id) == JobBoard.company_id)
+        # Same visibility rule as search_store.search_results, so the badge equals the list length.
+        .where(col(JobPosting.closed_at).is_(None), JobCompany.status != "muted")
         .group_by(col(JobSearchMatch.search_id))
     )
     return {search_id: (matches, unseen) for search_id, matches, unseen in session.exec(statement)}

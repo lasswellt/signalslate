@@ -67,3 +67,11 @@ Ruling: waves (risk: deep); Agent dispatch; backend tasks in worktrees with venv
 ## 2026-12-22T18:20:53Z verify T-027 ok=true
 ## 2026-12-22T18:21:19Z build complete 28/28 done
 Ruling: defer; postings list sort moved into the API after T-029 made paging server-side (fix commit 962ef68); pyright errors 343 -> 455, mostly Optional-id and test-fixture argument types, repo has no typecheck gate; live smoke against real boards ok (13,826 catalog rows, 24-board sweep, 92 postings)
+## 2026-12-22T18:32:17Z check FAIL (round 1)
+Ruling: spec-defect; critic REJECT F-1 (assist client lost postings past page 1), F-2 (salary ranges dropped), F-3 (dead count capped at 1); security survey S1-S6 confirmed; filed T-030 T-031 T-032
+## 2026-12-22T18:32:17Z build T-030 start (attempt 1)
+## 2026-12-22T18:32:18Z build T-031 start (attempt 1)
+## 2026-12-22T18:32:18Z build T-032 start (attempt 1)
+## 2026-12-22T18:33:43Z verify T-030 ok=true
+## 2026-12-22T18:34:29Z verify T-032 ok=true
+## 2026-12-22T18:35:47Z verify T-031 ok=true
