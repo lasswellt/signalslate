@@ -33,6 +33,30 @@ def test_parse_city_country():
     assert _summary("Paris, Ile-de-France") == [("Paris", None, "FR")]
 
 
+@pytest.mark.parametrize("text, city, country, lat, lon", [
+    ("Singapore", "Singapore", "SG", 1.29, 103.85),
+    ("Singapore, Singapore", "Singapore", "SG", 1.29, 103.85),
+    ("Singapore, SG", "Singapore", "SG", 1.29, 103.85),
+    ("Remote - Singapore", "Singapore", "SG", 1.29, 103.85),
+    ("Hong Kong", "Hong Kong", "HK", 22.28, 114.17),
+])
+def test_country_named_like_its_city_gets_the_city(text, city, country, lat, lon):
+    [place] = parse_location(text).places
+    assert (place.city, place.country) == (city, country)
+    assert (place.lat, place.lon) == (pytest.approx(lat, abs=0.1), pytest.approx(lon, abs=0.1))
+    assert place.geoname_id
+
+
+def test_country_without_a_namesake_city_has_no_coordinates():
+    [place] = parse_location("Germany").places
+    assert (place.city, place.country, place.lat, place.lon) == (None, "DE", None, None)
+
+
+def test_country_named_like_its_city_still_yields_to_another_city():
+    assert _summary("Luxembourg - Esch-sur-Alzette") == [("Esch-sur-Alzette", None, "LU")]
+    assert _summary("Changi, Singapore") == [("Changi", None, None), ("Singapore", None, "SG")]
+
+
 def test_parse_multi_location():
     expected = [("Austin", "TX", "US"), ("Denver", "CO", "US")]
     for text in ("Austin, TX; Denver, CO", "Austin, TX | Denver, CO", "Austin, TX / Denver, CO",

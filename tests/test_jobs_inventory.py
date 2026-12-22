@@ -491,6 +491,21 @@ def test_poll_board_records_no_match_for_disabled_search(session, board):
     assert session.exec(select(JobSearchMatch)).all() == []
 
 
+def test_matching_failure_does_not_fail_the_poll(session, board, monkeypatch):
+    def broken(session, posting_ids):
+        raise RuntimeError("secret detail")
+
+    monkeypatch.setattr(inventory, "match_postings", broken)
+
+    summary = inventory.poll_all(session, get_adapter_fn=lambda kind: FakeAdapter(postings=[_raw()]))
+
+    assert (summary.boards_polled, summary.boards_failed, summary.postings_upserted) == (1, 0, 1)
+    assert session.exec(select(JobPosting)).one().title == "Engineer"
+    stored = session.exec(select(JobBoard)).one()
+    assert stored.last_error is None
+    assert stored.last_polled_at is not None
+
+
 def test_closed_posting_gets_no_new_match(session, board):
     _posting(session, board.id, external_id="closed", closed_at=utcnow(), missed_polls=3)
     _posting(session, board.id, external_id="closing", missed_polls=2)
@@ -592,10 +607,37 @@ def test_unchanged_posting_is_not_renormalized(session, board, monkeypatch):
 
 
 def test_bad_posted_at_is_stored_as_none(session, board):
-    posting = _poll(session, board, _raw(posted_at="Posted 3 Days Ago"))
+    posting = _poll(session, board, _raw(posted_at="Posted recently"))
 
     assert posting.posted_at is None
     assert posting.description_text == "desc"
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("Posted Today", datetime(2026, 3, 31)),
+    ("Posted Yesterday", datetime(2026, 3, 30)),
+    ("Posted 1 Day Ago", datetime(2026, 3, 30)),
+    ("Posted 5 Days Ago", datetime(2026, 3, 26)),
+    ("Posted 30+ Days Ago", datetime(2026, 3, 1)),
+    ("2026-03-04", datetime(2026, 3, 4)),
+    ("2026-03-04T10:30:00-05:00", datetime(2026, 3, 4, 15, 30)),
+    ("Posted Soon", None),
+    (None, None),
+])
+def test_parse_posted_at(text, expected):
+    assert inventory._parse_posted_at(text, datetime(2026, 3, 31, 17, 45)) == expected
+
+
+def test_open_ended_posted_at_keeps_an_earlier_stored_date(session, board, monkeypatch):
+    clock = {"now": datetime(2026, 3, 31, 6)}
+    monkeypatch.setattr(inventory, "utcnow", lambda: clock["now"])
+    raw = _raw(posted_at="Posted 30+ Days Ago")
+    assert _poll(session, board, raw).posted_at == datetime(2026, 3, 1)
+
+    clock["now"] = datetime(2026, 4, 20, 6)
+    assert _poll(session, board, raw).posted_at == datetime(2026, 3, 1)
+    # An exact age is a repost, so it replaces the stored date.
+    assert _poll(session, board, _raw(posted_at="Posted Today")).posted_at == datetime(2026, 4, 20)
 
 
 # --------------------------------------------------------------------------------------------
