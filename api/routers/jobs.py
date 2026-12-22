@@ -397,13 +397,26 @@ def list_postings(
     conditions: list[Any] = Depends(_posting_filters),
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
+    sort: Literal["last_seen", "first_seen", "fit"] = "last_seen",
+    descending: bool = True,
 ) -> list[PostingOut]:
-    """One page of postings matching the filters (see _posting_filters), most recently seen first."""
+    """One page of postings matching the filters (see _posting_filters), most recently seen first.
+
+    Sorting happens here, not in the client: the client holds one page, so a client-side sort would
+    order that page only and the best fits could sit on a page the user never opens.
+    """
     with db.get_session() as session:
-        # id breaks last_seen ties (a whole poll shares one timestamp), keeping pages stable.
-        statement = select(JobPosting).where(*conditions).order_by(
-            col(JobPosting.last_seen).desc(), col(JobPosting.id).desc()
-        )
+        key = {
+            "last_seen": col(JobPosting.last_seen),
+            "first_seen": col(JobPosting.first_seen),
+            "fit": col(JobPosting.fit_score),
+        }[sort]
+        order = [key.desc() if descending else key.asc()]
+        if sort == "fit":
+            # Unscored postings go last in either direction; equal scores list the newest first.
+            order = [col(JobPosting.fit_score).is_(None), *order, col(JobPosting.first_seen).desc()]
+        # id breaks ties (a whole poll shares one timestamp), keeping pages stable.
+        statement = select(JobPosting).where(*conditions).order_by(*order, col(JobPosting.id).desc())
         postings = session.exec(statement.offset(offset).limit(limit)).all()
         return _postings_out(session, list(postings))
 

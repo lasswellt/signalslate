@@ -93,9 +93,14 @@ export interface JobPostingFilters {
   remote?: boolean
 }
 
+export type JobPostingSort = 'last_seen' | 'first_seen' | 'fit'
+
 export interface JobPostingPageOptions extends JobPostingFilters {
   limit?: number
   offset?: number
+  // Server-side ordering: the client holds one page, so it cannot sort the whole list itself.
+  sort?: JobPostingSort
+  descending?: boolean
 }
 
 // Shared by the list and count routes so their filters cannot drift apart.
@@ -292,7 +297,13 @@ export function useJobsApi() {
     // GET /api/jobs/postings
     listPostings: (options: JobPostingPageOptions = {}) =>
       request<PostingOut[]>(url('/jobs/postings'), {
-        params: { ...postingFilterParams(options), limit: options.limit, offset: options.offset },
+        params: {
+          ...postingFilterParams(options),
+          limit: options.limit,
+          offset: options.offset,
+          sort: options.sort,
+          descending: options.descending,
+        },
       }),
     countPostings: (filters: JobPostingFilters = {}) =>
       request<JobPostingCount>(url('/jobs/postings/count'), { params: postingFilterParams(filters) }),

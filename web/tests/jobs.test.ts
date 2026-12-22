@@ -161,21 +161,27 @@ describe('jobs parent tabs', () => {
 })
 
 describe('jobs postings page', () => {
-  it('renders fetched postings sorted by fit score then first_seen, both descending', async () => {
+  // Ordering by fit then first_seen is the API's job now (tests/test_api_jobs_sort.py): the page holds
+  // one page of rows, so it asks for that order and must show the rows exactly as they arrive.
+  it('requests postings by fit descending and keeps the order the API returned', async () => {
     stubApi({
       postings: [
-        posting({ id: 1, title: 'Low fit, newer', fit_score: 40, first_seen: '2026-09-10T00:00:00Z' }),
         posting({ id: 2, title: 'High fit', fit_score: 90, first_seen: '2026-09-01T00:00:00Z' }),
+        posting({ id: 1, title: 'Low fit, newer', fit_score: 40, first_seen: '2026-09-10T00:00:00Z' }),
+        posting({ id: 4, title: 'Unscored', fit_score: null, first_seen: '2026-09-12T00:00:00Z' }),
         posting({ id: 3, title: 'Low fit, older', fit_score: 40, first_seen: '2026-09-05T00:00:00Z' }),
       ],
     })
     const wrapper = await mount(IndexHarness)
 
+    expect(calls.find((c) => c.path === '/api/jobs/postings')?.params).toMatchObject({ sort: 'fit', descending: 'true' })
     const rows = wrapper.findAll('[data-testid="postings-table"] tbody tr')
-    expect(rows).toHaveLength(3)
-    expect(rows[0].text()).toContain('High fit')
-    expect(rows[1].text()).toContain('Low fit, newer')
-    expect(rows[2].text()).toContain('Low fit, older')
+    expect(rows.map((row) => row.text().match(/High fit|Low fit, newer|Unscored|Low fit, older/)?.[0])).toEqual([
+      'High fit',
+      'Low fit, newer',
+      'Unscored',
+      'Low fit, older',
+    ])
   })
 
   it('shows title, company and an unscored fit chip when fit_score is null', async () => {
@@ -306,6 +312,26 @@ describe('jobs postings page', () => {
     expect($('postings-page-label')?.textContent).toContain('Page 1 of 3')
     expect(lastCall('/api/jobs/postings')?.params).toMatchObject({ offset: '0', status: 'open' })
     expect(lastCall('/api/jobs/postings/count')?.params?.status).toBe('open')
+  })
+
+  it('asks the API for the sort order instead of sorting one page', async () => {
+    stubApi({ postings: [posting()], total: 120 })
+    await mount(IndexHarness)
+    const lastCall = (path: string) => calls.filter((c) => c.path === path).at(-1)
+
+    // Best fits first by default, across every page.
+    expect(lastCall('/api/jobs/postings')?.params).toMatchObject({ sort: 'fit', descending: 'true' })
+
+    await click('postings-page-next')
+    const header = [...document.querySelectorAll('[data-testid="postings-table"] th')].find((th) =>
+      th.textContent?.includes('First seen'),
+    ) as HTMLElement
+    header.click()
+    await flushPromises()
+
+    // A new order starts over from the first page.
+    expect(lastCall('/api/jobs/postings')?.params).toMatchObject({ sort: 'first_seen', offset: '0' })
+    expect($('postings-page-label')?.textContent).toContain('Page 1 of 3')
   })
 
   it('opens JobDetailDialog when a posting row is clicked', async () => {
