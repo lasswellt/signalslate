@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "jobs-search-core",
-  "updated": "2026-12-22T17:59:16Z",
+  "updated": "2026-12-22T18:02:46Z",
   "tasks": [
     {
       "id": "T-001",
@@ -34,11 +34,53 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T18:01:32Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -qE 'description_text: Optional\\[str\\]' pipeline/db.py",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:01:30Z"
+          },
+          {
+            "cmd": "grep -qE 'salary_min: Optional\\[int\\]' pipeline/db.py",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:01:30Z"
+          },
+          {
+            "cmd": "grep -qE 'resolve_attempts: int = 0' pipeline/db.py",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:01:30Z"
+          },
+          {
+            "cmd": "for t in test_v1_database_gains_search_columns test_new_posting_columns_default_to_none; do venv/bin/python -m pytest tests/test_jobs_v2_tables.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 856,
+            "tail": ".                                                                        [100%]\n1 passed, 1 deselected in 0.25s\n.                                                                        [100%]\n1 passed, 1 deselected in 0.25s",
+            "recorded_at": "2026-12-22T18:01:31Z"
+          },
+          {
+            "cmd": "venv/bin/python -m pytest tests/test_jobs_v2_tables.py tests/test_job_tables.py -q",
+            "exit": 0,
+            "duration_ms": 524,
+            "tail": "........                                                                 [100%]\n8 passed in 0.33s",
+            "recorded_at": "2026-12-22T18:01:32Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Research: Implementation Sketch step 1. Every new column nullable or scalar default (db.py:397 ADD COLUMN only) and none uses index=True (the migration helper adds columns, not indexes). Tests (named in verify): test_v1_database_gains_search_columns builds a v1-shaped jobposting table on disk, runs init_db, asserts the columns exist and old rows read back; test_new_posting_columns_default_to_none. Exact new JobPosting columns: description_text, posted_at, department, workplace_type, employment_type, seniority, salary_min, salary_max, salary_currency, salary_period, country, region, city, lat, lon, locations_json, skills (JSON text). JobCompany: resolve_attempts, resolve_attempted_at.",
       "reuse": {
@@ -144,11 +186,53 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T18:01:42Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -qE '^JOBS_SWEEP_BOARDS_PER_RUN=' .env.example",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:01:40Z"
+          },
+          {
+            "cmd": "grep -qE '^JOBS_CATALOG_KINDS=' .env.example",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:01:40Z"
+          },
+          {
+            "cmd": "grep -qxF '!pipeline/jobs/data/' .gitignore",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:01:40Z"
+          },
+          {
+            "cmd": "for t in test_sweep_settings_defaults test_sweep_settings_read_env test_missed_polls_below_one_falls_back_to_default test_catalog_kinds_parsed_as_list; do venv/bin/python -m pytest tests/test_jobs_base.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 1851,
+            "tail": ".                                                                        [100%]\n1 passed, 24 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 24 deselected in 0.25s\n.                                                                        [100%]\n1 passed, 24 deselected in 0.25s\n.                                                                        [100%]\n1 passed, 24 deselected in 0.28s",
+            "recorded_at": "2026-12-22T18:01:42Z"
+          },
+          {
+            "cmd": "venv/bin/python -m pytest tests/test_jobs_base.py -q",
+            "exit": 0,
+            "duration_ms": 532,
+            "tail": ".........................                                                [100%]\n25 passed in 0.32s",
+            "recorded_at": "2026-12-22T18:01:42Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Keys: JOBS_SWEEP_BOARDS_PER_RUN (default 1500, min 0), JOBS_SWEEP_DELAY_SECONDS (default 0.5), JOBS_CATALOG_KINDS (default greenhouse,lever,ashby), JOBS_RESOLVE_RETRY_DAYS (default 7, min 1). _int_env gains a minimum; a value below it falls back to the default (repo review :219). docs/solutions/package-tracking.md: .gitignore rule data/ hides vendored data dirs, add !pipeline/jobs/data/. Tests (named in verify) in tests/test_jobs_base.py: test_sweep_settings_defaults, test_sweep_settings_read_env, test_missed_polls_below_one_falls_back_to_default, test_catalog_kinds_parsed_as_list. New JobsSettings dataclass fields carry defaults, because tests build JobsSettings(**base) with only the current five fields (tests/test_jobs_inventory.py:39, tests/test_jobs_scoring.py:69)."
     },
@@ -225,11 +309,53 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T18:02:46Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -qE '^def html_to_text\\(' pipeline/jobs/normalize.py",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:02:44Z"
+          },
+          {
+            "cmd": "grep -qE '^def parse_seniority\\(' pipeline/jobs/normalize.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:02:44Z"
+          },
+          {
+            "cmd": "grep -qE '^def parse_salary\\(' pipeline/jobs/normalize.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:02:44Z"
+          },
+          {
+            "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/normalize.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:02:44Z"
+          },
+          {
+            "cmd": "for t in test_html_to_text_unescapes_entity_escaped_markup test_html_to_text_keeps_list_breaks test_parse_seniority_levels test_parse_salary_range_with_k_suffix test_parse_salary_hourly_is_annualized test_parse_salary_returns_none_when_unsure; do venv/bin/python -m pytest tests/test_jobs_normalize.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 2497,
+            "tail": ".                                                                        [100%]\n1 passed, 39 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 39 deselected in 0.23s\n..................                                                       [100%]\n18 passed, 22 deselected in 0.25s\n........                                                                 [100%]\n8 passed, 32 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 39 deselected in 0.23s\n...........                                                              [100%]\n11 passed, 29 deselected in 0.24s",
+            "recorded_at": "2026-12-22T18:02:46Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Pure functions, stdlib only (html.parser, html.unescape). html_to_text unescapes entities first, then parses, repeating once when the result still contains tags (Greenhouse content is entity-escaped HTML); keeps paragraph and list breaks, drops script/style. parse_seniority returns one of intern, junior, mid, senior, staff, principal, manager, director, vp, executive or None. parse_salary handles ranges, k suffix, USD/EUR/GBP/CAD symbols and codes, hourly/monthly/yearly, returns annualized integers plus the original period, and None fields rather than a guess. Tests (named in verify): test_html_to_text_unescapes_entity_escaped_markup (input &lt;p&gt;Hi&lt;/p&gt; gives Hi), test_html_to_text_keeps_list_breaks, test_parse_seniority_levels, test_parse_salary_range_with_k_suffix, test_parse_salary_hourly_is_annualized, test_parse_salary_returns_none_when_unsure.",
       "reuse": {
@@ -388,11 +514,46 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T18:01:44Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -qE 'workplace_type: Optional\\[str\\] = None' pipeline/jobs/ats/__init__.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:01:42Z"
+          },
+          {
+            "cmd": "grep -qE 'first_published' pipeline/jobs/ats/greenhouse.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:01:42Z"
+          },
+          {
+            "cmd": "for t in test_greenhouse_posted_at_prefers_first_published test_greenhouse_department_from_departments test_lever_description_includes_lists_and_additional test_lever_workplace_and_commitment; do venv/bin/python -m pytest tests/test_ats_greenhouse_lever.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 1695,
+            "tail": ".                                                                        [100%]\n1 passed, 27 deselected in 0.26s\n.                                                                        [100%]\n1 passed, 27 deselected in 0.23s\n.                                                                        [100%]\n1 passed, 27 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 27 deselected in 0.24s",
+            "recorded_at": "2026-12-22T18:01:44Z"
+          },
+          {
+            "cmd": "venv/bin/python -m pytest tests/test_ats_greenhouse_lever.py tests/test_jobs_ats_base.py -q",
+            "exit": 0,
+            "duration_ms": 486,
+            "tail": "..............................................                           [100%]\n46 passed in 0.30s",
+            "recorded_at": "2026-12-22T18:01:44Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "New RawPosting fields are Optional with None defaults so the other adapters keep working. Live shapes checked 2026-12-22 by plan review. Greenhouse: department from departments[].name; posted_at from first_published, falling back to updated_at; content is entity-escaped HTML passed through unchanged (html_to_text unescapes). Lever: description joins descriptionPlain, each lists[] entry (text heading plus content) and additionalPlain; department from categories.team; employment_type from categories.commitment; workplace_type from workplaceType. Replace the invented fixtures in tests/test_ats_greenhouse_lever.py with these real field shapes. Tests (named in verify): test_greenhouse_posted_at_prefers_first_published, test_greenhouse_department_from_departments, test_lever_description_includes_lists_and_additional, test_lever_workplace_and_commitment."
     },
@@ -691,7 +852,7 @@
       "attempts": 0,
       "last_verify": null,
       "origin": "plan",
-      "notes": "sweep_catalog(session, budget=None, get_adapter_fn=get_adapter, sleep_fn=...): picks up to JOBS_SWEEP_BOARDS_PER_RUN non-dead, non-promoted catalog rows, never-swept first then oldest last_swept_at; lists postings through the adapter; builds match views with the normalizers; if any posting matches any enabled saved search (ignore_fit=True), promotes: add_company(name, source=catalog) unless the name resolves to a muted company (then the row is marked swept and not promoted), insert JobBoard(resolved_by=catalog) unless one exists for (ats_kind, slug), set promoted_board_id, store all postings through inventory.poll_board (which also records matches, T-028). Otherwise only open_jobs and last_swept_at change and no company, board or posting row is written. Adapter error bumps fail_count; 3 consecutive failures mark dead; a success resets it. sleep_fn(JOBS_SWEEP_DELAY_SECONDS) between boards. With no enabled saved search the sweep does nothing and says so in its summary. Returns SweepSummary. Tests (named in verify): test_matching_board_is_promoted_with_all_postings, test_non_matching_board_writes_no_company_board_or_posting, test_sweep_respects_budget_and_oldest_first, test_three_failures_mark_board_dead, test_no_enabled_search_sweeps_nothing, test_existing_board_is_linked_not_duplicated, test_muted_company_is_not_promoted, test_second_sweep_creates_no_duplicates. Commit after each catalog row, before sleep_fn and before the next fetch, as poll_all does, so the SQLite write lock is never held across network calls (A-4). Greenhouse, Lever and Ashby list_postings return [] for a missing board, so on an empty result call adapter.probe(slug) when the adapter has probe; None counts as a failure toward dead, a hit is a success with 0 jobs (A-3).",
+      "notes": "sweep_catalog(session, budget=None, get_adapter_fn=get_adapter, sleep_fn=...): picks up to JOBS_SWEEP_BOARDS_PER_RUN non-dead, non-promoted catalog rows, never-swept first then oldest last_swept_at; lists postings through the adapter; builds match views with the normalizers; if any posting matches any enabled saved search (ignore_fit=True), promotes: add_company(name, source=catalog) unless the name resolves to a muted company (then the row is marked swept and not promoted), insert JobBoard(resolved_by=catalog) unless one exists for (ats_kind, slug), set promoted_board_id, store all postings through inventory.poll_board (which also records matches, T-028). Otherwise only open_jobs and last_swept_at change and no company, board or posting row is written. Adapter error bumps fail_count; 3 consecutive failures mark dead; a success resets it. sleep_fn(JOBS_SWEEP_DELAY_SECONDS) between boards. With no enabled saved search the sweep does nothing and says so in its summary. Returns SweepSummary. Tests (named in verify): test_matching_board_is_promoted_with_all_postings, test_non_matching_board_writes_no_company_board_or_posting, test_sweep_respects_budget_and_oldest_first, test_three_failures_mark_board_dead, test_no_enabled_search_sweeps_nothing, test_existing_board_is_linked_not_duplicated, test_muted_company_is_not_promoted, test_second_sweep_creates_no_duplicates. Commit after each catalog row, before sleep_fn and before the next fetch, as poll_all does, so the SQLite write lock is never held across network calls (A-4). Greenhouse, Lever and Ashby list_postings return [] for a missing board, so on an empty result call adapter.probe(slug) when the adapter has probe; None counts as a failure toward dead, a hit is a success with 0 jobs (A-3). Clamp the delay before sleeping: a negative or non-finite JOBS_SWEEP_DELAY_SECONDS is treated as 0. Skip catalog kinds with no adapter.",
       "reuse": {
         "decision": "compose",
         "searched": "rg -n \"def poll_all|def poll_board|def add_company|_SOURCE_VALUES|list_postings\\(\" pipeline/jobs/",

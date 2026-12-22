@@ -3,3 +3,14 @@ Ruling: class=architectural tasks=27; search-first needs new tables, normalizers
 Ruling: plan-review round 1 REJECT pr-01 pr-02 pr-03 pr-05 pr-06; fixed F1 (venv rebuilt on Python 3.12, baseline 3423 passed), F2 (named test node ids on T-001..T-020, T-024, T-026), F3 (T-028 owns match-on-poll; T-014, T-015, T-019 depend on it), F4 (create/edit rematch, delete removes matches, rematch_all after scoring, unscored rule), F5 (real Greenhouse/Lever/Ashby field shapes), F6 (count route instead of header), F7 advisories folded into notes
 Ruling: plan-review round 2 REJECT pr-02 pr-03 pr-05 pr-06; fixed R2-1 and R2-2 (tasks.sh splits commands at '::', so node ids were lost; every named test now runs through pytest -k, wiring greps restored; no task passes on the current tree), R2-3 (catalog keeps csv slugs whole), R2-4 (T-024 superseded by T-029 owning web/tests/useJobsApi.test.ts), R2-5 folded into notes. Owner asked for an autonomous run, so a third review round is run instead of escalating at round 2.
 Ruling: plan-review LGTM (round 3); 3 held-out checks; advisories A-1..A-6 folded into task notes and checks
+## 2026-12-22T18:00:33Z build fan-out
+Ruling: waves (risk: deep); Agent dispatch; backend tasks in worktrees with venv symlinked, web tasks in the main checkout one at a time (worktrees lack node_modules and .nuxt); Stop gate not armed because the pyright baseline is 343 errors and would block every turn; baseline pytest 3423 passed
+## 2026-12-22T18:00:48Z build T-001 start (attempt 1)
+## 2026-12-22T18:00:48Z build T-003 start (attempt 1)
+## 2026-12-22T18:00:48Z build T-005 start (attempt 1)
+## 2026-12-22T18:00:48Z build T-008 start (attempt 1)
+## 2026-12-22T18:01:32Z verify T-001 ok=true
+## 2026-12-22T18:01:42Z verify T-003 ok=true
+## 2026-12-22T18:01:44Z verify T-008 ok=true
+## 2026-12-22T18:02:46Z verify T-005 ok=true
+## 2026-12-22T18:02:46Z build wave 0 4/4 done
