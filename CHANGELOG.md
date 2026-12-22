@@ -3,11 +3,17 @@
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+## [1.4.0] - 2026-12-22
 ### Added
 - Jobs saved searches: title, keyword, skill, place-with-radius, workplace, seniority, salary, age and exclusion filters, with preview, paged results, unseen markers and opt-in digest matches
 - Public board catalog (from kalil0321/ats-scrapers) and a budgeted daily sweep that follows boards matching a saved search; `JOBS_SWEEP_BOARDS_PER_RUN`, `JOBS_SWEEP_DELAY_SECONDS`, `JOBS_CATALOG_KINDS`, `JOBS_RESOLVE_RETRY_DAYS`
 - Postings store description, posting date, department, workplace and employment type, seniority, salary range, place and skills; posting detail shows them
 - Offline place lookup from GeoNames cities15000 (CC BY 4.0, geonames.org)
+### Security
+- Text from job boards is length-capped before parsing (description 100,000 characters, title and location 500), and skill, place and seniority parsing no longer has quadratic cases
+- Saved-search input is bounded (name and term length, list sizes, radius, coordinates, ids) and rejected with 422; catalog slugs that would rewrite the request path are skipped
+- A catalog board never attaches to a company you follow just because the names match
 ### Changed
 - `GET /api/jobs/postings` pages (`limit`, `offset`) and sorts in the API (`sort=last_seen|first_seen|fit`, descending by default); total from `GET /api/jobs/postings/count`
 - Scoring takes saved-search matches first; a target role needs all its words in the title, not just one
@@ -16,6 +22,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Shared API helpers: `api.errors.coded`, `api.serialize.scrub`, `api.schemas.ImportOut`; scheduler jobs built from one `_cron_trigger`/`_upsert_job` pair
 - `iso_z` lives in `pipeline.clock` (api.serialize re-exports it); registrar timeout and `domain_tld` shared; health checks for local sources share one implementation
 ### Fixed
+- One malformed posting, a board listing the same id twice, or a storage error no longer stops polling of the boards after it; the failing board records `last_error`
+- Only `http(s)` apply links are stored; JSON-LD postings with a relative link are resolved against their page
+- The desktop apply runner looks its posting up by id, so it keeps working past the first page of postings
 - The daily job no longer aborts on a board resolved twice, retries a failed resolution only after `JOBS_RESOLVE_RETRY_DAYS`, and no longer polls muted companies
 - `PUT /api/config` rejects an invalid `schedule_cron` with 422 instead of persisting it; a bad stored value no longer stops the scheduler, and the app, at startup
 - Tests run against a per-test database instead of the repository's `data/digest.db`: 26 tests failed on a clean checkout and the suite wrote `data/` files

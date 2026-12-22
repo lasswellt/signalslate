@@ -1,0 +1,25 @@
+{
+  "schema": "blitz-check-report/1.0",
+  "result": "CONDITIONAL",
+  "ts": "2026-12-22T18:54:06Z",
+  "ref": "5a1c87c199574e92422c0959f081f5483112cb4b",
+  "scope": "plan",
+  "plan": "jobs-search-core",
+  "filed": [],
+  "gates": {
+    "pytest": "pass",
+    "vitest": "pass",
+    "typecheck": "pass",
+    "task_verify": "pass",
+    "holdout": "pass"
+  },
+  "critic": "LGTM",
+  "rounds": 2,
+  "cannot_verify": [
+    "det-21",
+    "det-22",
+    "det-23",
+    "browser-ui",
+    "full-sweep-timing"
+  ]
+}
