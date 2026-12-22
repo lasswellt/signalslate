@@ -3,6 +3,7 @@ import { flushPromises } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import JobSearchFilterForm from '~/components/JobSearchFilterForm.vue'
+import SearchesPage from '~/pages/jobs/searches.vue'
 import type { JobSearchFilters } from '~/composables/useJobSearchApi'
 
 function filters(overrides: Partial<JobSearchFilters> = {}): JobSearchFilters {
@@ -28,6 +29,13 @@ function filters(overrides: Partial<JobSearchFilters> = {}): JobSearchFilters {
     companies_none: [],
     ats_kinds: [],
     min_fit_score: null,
+    industries_any: [],
+    headcount_min: null,
+    headcount_max: null,
+    company_public: null,
+    yc_only: false,
+    founded_after: null,
+    include_unknown_company: true,
     ...overrides,
   }
 }
@@ -39,6 +47,13 @@ beforeEach(() => {
   previews = []
   vi.stubGlobal('$fetch', async (url: string, options: { body?: string | object } = {}) => {
     const path = new URL(url).pathname
+    if (path === '/api/jobs/searches') {
+      // Saved before the company filters existed, so its filters carry none of them.
+      return [{ id: 1, name: 'Old search', filters: { title_any: ['engineer'] }, enabled: true, notify: false,
+        match_count: 0, unseen_count: 0 }]
+    }
+    if (path.endsWith('/results')) return { items: [], total: 0, page: 1, page_size: 25 }
+    if (path === '/api/jobs/catalog') return { kinds: [], last_imported_at: null }
     if (path === '/api/jobs/skills') return [{ name: 'Python', category: 'language' }]
     if (path === '/api/jobs/places') {
       return [{ city: 'Berlin', region: null, country: 'DE', lat: 52.5, lon: 13.4, geoname_id: 1 }]
@@ -128,5 +143,93 @@ describe('JobSearchFilterForm', () => {
     expect(previews).toHaveLength(1) // debounced, not sent per change
     await vi.waitFor(() => expect(count()).toContain('3 matching jobs'))
     expect(previews.at(-1)?.title_any).toEqual(['engineer'])
+  })
+
+  async function addChip(mounted: VueWrapper, testid: string, text: string) {
+    const input = select(mounted, testid).find('input')
+    await input.setValue(text)
+    await input.trigger('keydown', { key: 'Enter', keyCode: 13 })
+    await flushPromises()
+  }
+
+  async function choose(mounted: VueWrapper, testid: string, value: unknown) {
+    select(mounted, testid).vm.$emit('update:modelValue', value)
+    await flushPromises()
+  }
+
+  async function type(mounted: VueWrapper, testid: string, value: string) {
+    await mounted.find(`[data-testid="${testid}"]`).setValue(value)
+    await flushPromises()
+  }
+
+  it.each([
+    ['filter-industries', 'industries_any', 'Fintech', ['Fintech']],
+    ['filter-countries', 'countries', ' de ', ['DE']],
+  ] as const)('round-trips the %s chips', async (testid, key, text, expected) => {
+    const { mounted, updates } = await mountForm()
+    await addChip(mounted, testid, text)
+    expect(updates.at(-1)?.[key]).toEqual(expected)
+  })
+
+  it.each([
+    ['filter-employment', 'employment_types', ['Full-time', 'Contract']],
+    ['filter-ats', 'ats_kinds', ['greenhouse', 'workday']],
+  ] as const)('round-trips the %s selection', async (testid, key, value) => {
+    const { mounted, updates } = await mountForm()
+    await choose(mounted, testid, value)
+    expect(updates.at(-1)?.[key]).toEqual(value)
+    await choose(mounted, testid, null)
+    expect(updates.at(-1)?.[key]).toEqual([])
+  })
+
+  it('maps ownership to company_public', async () => {
+    const { mounted, updates } = await mountForm()
+    for (const [value, expected] of [['public', true], ['private', false], ['any', null]] as const) {
+      await choose(mounted, 'filter-public', value)
+      expect(updates.at(-1)?.company_public).toBe(expected)
+    }
+  })
+
+  it.each([
+    ['filter-headcount-min', 'headcount_min', '10'],
+    ['filter-headcount-max', 'headcount_max', '500'],
+    ['filter-founded-after', 'founded_after', '2015'],
+    ['filter-min-fit', 'min_fit_score', '75'],
+  ] as const)('round-trips the %s number', async (testid, key, text) => {
+    const { mounted, updates } = await mountForm()
+    await type(mounted, testid, text)
+    expect(updates.at(-1)?.[key]).toBe(Number(text))
+    await type(mounted, testid, '')
+    expect(updates.at(-1)?.[key]).toBeNull()
+  })
+
+  it('holds back an inverted headcount range until it is fixed', async () => {
+    const { mounted, updates } = await mountForm(filters({ headcount_min: 100 }))
+    await type(mounted, 'filter-headcount-max', '50')
+    expect(mounted.find('[data-testid="filter-headcount-error"]').exists()).toBe(true)
+    expect(updates).toEqual([])
+
+    await type(mounted, 'filter-headcount-min', '20')
+    expect(mounted.find('[data-testid="filter-headcount-error"]').exists()).toBe(false)
+    expect(updates.at(-1)).toMatchObject({ headcount_min: 20, headcount_max: 50 })
+  })
+
+  it('round-trips the company toggles', async () => {
+    const { mounted, updates } = await mountForm()
+    await mounted.find('[data-testid="filter-yc"]').trigger('click')
+    await flushPromises()
+    expect(updates.at(-1)?.yc_only).toBe(true)
+    await mounted.find('[data-testid="filter-unknown-company"]').trigger('click')
+    await flushPromises()
+    expect(updates.at(-1)?.include_unknown_company).toBe(false)
+  })
+
+  it('shows the defaults when a saved search lacks the new keys', async () => {
+    const mounted = await mountSuspended(SearchesPage, { attachTo: document.body })
+    wrapper = mounted
+    await flushPromises()
+    document.body.querySelector<HTMLElement>('[data-testid="search-edit-1"]')?.click()
+    await flushPromises()
+    expect(mounted.findComponent(JobSearchFilterForm).props('modelValue')).toEqual(filters({ title_any: ['engineer'] }))
   })
 })

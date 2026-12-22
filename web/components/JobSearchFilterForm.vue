@@ -119,6 +119,22 @@
           data-testid="job-search-include-unknown-location"
           @update:model-value="(value: boolean) => patch({ include_unknown_location: value })"
         />
+        <q-select
+          :model-value="modelValue.countries"
+          multiple
+          use-chips
+          use-input
+          hide-dropdown-icon
+          input-debounce="0"
+          new-value-mode="add-unique"
+          dense
+          outlined
+          label="Countries"
+          hint="Two-letter code such as US or DE, then press Enter"
+          data-testid="filter-countries"
+          @new-value="createCountryValue"
+          @update:model-value="(value: string[] | null) => patch({ countries: value ?? [] })"
+        />
         <div role="group" aria-label="Workplace types">
           <q-checkbox
             v-for="option in WORKPLACE_OPTIONS"
@@ -188,6 +204,139 @@
           :rules="[(value: unknown) => isBlank(value) || isWhole(value, 1, 3650) || 'Enter 1 to 3650 days']"
           data-testid="job-search-posted-within"
           @update:model-value="(value: string | number | null) => setWhole('posted_within_days', value, 1, 3650)"
+        />
+        <q-select
+          :model-value="modelValue.employment_types"
+          :options="EMPLOYMENT_OPTIONS"
+          multiple
+          use-chips
+          dense
+          outlined
+          label="Employment type"
+          data-testid="filter-employment"
+          @update:model-value="(value: string[] | null) => patch({ employment_types: value ?? [] })"
+        />
+        <q-select
+          :model-value="modelValue.ats_kinds"
+          :options="ATS_OPTIONS"
+          multiple
+          use-chips
+          emit-value
+          map-options
+          dense
+          outlined
+          label="Job board system"
+          data-testid="filter-ats"
+          @update:model-value="(value: string[] | null) => patch({ ats_kinds: value ?? [] })"
+        />
+        <q-input
+          :model-value="modelValue.min_fit_score"
+          type="number"
+          min="0"
+          max="100"
+          dense
+          outlined
+          clearable
+          label="Minimum fit score (0-100)"
+          :rules="[(value: unknown) => isBlank(value) || isWhole(value, 0, 100) || 'Enter 0 to 100']"
+          data-testid="filter-min-fit"
+          @update:model-value="(value: string | number | null) => setWhole('min_fit_score', value, 0, 100)"
+        />
+      </q-card-section>
+    </q-card>
+
+    <q-card>
+      <q-card-section class="q-gutter-sm">
+        <div class="text-subtitle1">Company</div>
+        <div class="text-grey-8">
+          Boards in the catalog have no company details until one of their jobs matches; YC only never follows a new board.
+        </div>
+        <q-select
+          :model-value="modelValue.industries_any"
+          multiple
+          use-chips
+          use-input
+          hide-dropdown-icon
+          input-debounce="0"
+          new-value-mode="add-unique"
+          dense
+          outlined
+          label="Industry is any of"
+          hint="Type and press Enter"
+          data-testid="filter-industries"
+          @new-value="createChipValue"
+          @update:model-value="(value: string[] | null) => patch({ industries_any: value ?? [] })"
+        />
+        <div class="row q-col-gutter-sm">
+          <q-input
+            class="col-12 col-sm-6"
+            :model-value="headcount.headcount_min"
+            type="number"
+            min="0"
+            dense
+            outlined
+            clearable
+            label="Employees (minimum)"
+            :error="headcountError !== null"
+            no-error-icon
+            hide-bottom-space
+            data-testid="filter-headcount-min"
+            @update:model-value="(value: string | number | null) => setHeadcount('headcount_min', value)"
+          />
+          <q-input
+            class="col-12 col-sm-6"
+            :model-value="headcount.headcount_max"
+            type="number"
+            min="0"
+            dense
+            outlined
+            clearable
+            label="Employees (maximum)"
+            :error="headcountError !== null"
+            no-error-icon
+            hide-bottom-space
+            data-testid="filter-headcount-max"
+            @update:model-value="(value: string | number | null) => setHeadcount('headcount_max', value)"
+          />
+        </div>
+        <div v-if="headcountError" class="text-negative" role="alert" data-testid="filter-headcount-error">
+          {{ headcountError }}
+        </div>
+        <q-select
+          :model-value="ownership"
+          :options="OWNERSHIP_OPTIONS"
+          emit-value
+          map-options
+          dense
+          outlined
+          label="Ownership"
+          data-testid="filter-public"
+          @update:model-value="setOwnership"
+        />
+        <q-input
+          :model-value="modelValue.founded_after"
+          type="number"
+          min="1800"
+          max="2100"
+          dense
+          outlined
+          clearable
+          label="Founded in or after"
+          :rules="[(value: unknown) => isBlank(value) || isWhole(value, 1800, 2100) || 'Enter a year from 1800 to 2100']"
+          data-testid="filter-founded-after"
+          @update:model-value="(value: string | number | null) => setWhole('founded_after', value, 1800, 2100)"
+        />
+        <q-toggle
+          :model-value="modelValue.yc_only"
+          label="YC companies only"
+          data-testid="filter-yc"
+          @update:model-value="(value: boolean) => patch({ yc_only: value })"
+        />
+        <q-toggle
+          :model-value="modelValue.include_unknown_company"
+          label="Include companies with unknown details"
+          data-testid="filter-unknown-company"
+          @update:model-value="(value: boolean) => patch({ include_unknown_company: value })"
         />
       </q-card-section>
     </q-card>
@@ -279,6 +428,32 @@ const SENIORITY_OPTIONS: Array<{ value: JobSearchSeniority; label: string }> = [
   { value: 'executive', label: 'Executive' },
 ]
 
+const EMPLOYMENT_OPTIONS = ['Full-time', 'Part-time', 'Contract', 'Internship', 'Temporary']
+
+// The adapter kinds listed on the JobBoard model (pipeline/db.py).
+const ATS_OPTIONS = [
+  { value: 'greenhouse', label: 'Greenhouse' },
+  { value: 'lever', label: 'Lever' },
+  { value: 'ashby', label: 'Ashby' },
+  { value: 'workday', label: 'Workday' },
+  { value: 'smartrecruiters', label: 'SmartRecruiters' },
+  { value: 'workable', label: 'Workable' },
+  { value: 'rippling', label: 'Rippling' },
+  { value: 'bamboohr', label: 'BambooHR' },
+  { value: 'recruitee', label: 'Recruitee' },
+  { value: 'personio', label: 'Personio' },
+]
+
+type Ownership = 'any' | 'public' | 'private'
+
+const OWNERSHIP_OPTIONS: Array<{ value: Ownership; label: string }> = [
+  { value: 'any', label: 'Any' },
+  { value: 'public', label: 'Publicly listed' },
+  { value: 'private', label: 'Not listed' },
+]
+
+const MAX_HEADCOUNT = 10_000_000
+
 const api = useJobSearchApi()
 
 function patch(changes: Partial<JobSearchFilters>) {
@@ -298,10 +473,59 @@ function isWhole(value: unknown, min: number, max = Number.MAX_SAFE_INTEGER) {
   return Number.isInteger(number) && number >= min && number <= max
 }
 
+// The matcher compares country codes, so store them in their canonical upper case.
+function createCountryValue(val: string, done: (item?: string, mode?: 'add-unique') => void) {
+  createChipValue(val.toUpperCase(), done)
+}
+
 // Out-of-range input is held back rather than emitted, since the API would reject the whole search.
-function setWhole(key: 'salary_min' | 'posted_within_days', value: string | number | null, min: number, max?: number) {
+function setWhole(
+  key: 'salary_min' | 'posted_within_days' | 'min_fit_score' | 'founded_after',
+  value: string | number | null,
+  min: number,
+  max?: number,
+) {
   if (isBlank(value)) patch({ [key]: null })
   else if (isWhole(value, min, max)) patch({ [key]: Number(value) })
+}
+
+const ownership = computed<Ownership>(() => {
+  if (props.modelValue.company_public === null) return 'any'
+  return props.modelValue.company_public ? 'public' : 'private'
+})
+
+function setOwnership(value: Ownership) {
+  patch({ company_public: value === 'any' ? null : value === 'public' })
+}
+
+type HeadcountKey = 'headcount_min' | 'headcount_max'
+
+// The typed values live here because the two bounds are only valid together: an inverted range
+// is kept on screen with an error and reaches the filters once either side is fixed.
+const headcount = reactive<Record<HeadcountKey, string | number | null>>({ headcount_min: null, headcount_max: null })
+
+watch(
+  () => [props.modelValue.headcount_min, props.modelValue.headcount_max] as const,
+  ([min, max]) => Object.assign(headcount, { headcount_min: min, headcount_max: max }),
+  { immediate: true },
+)
+
+const headcountError = computed(() => {
+  const { headcount_min: min, headcount_max: max } = headcount
+  if ([min, max].some((value) => !isBlank(value) && !isWhole(value, 0, MAX_HEADCOUNT))) {
+    return 'Enter whole numbers from 0 to 10,000,000'
+  }
+  if (!isBlank(min) && !isBlank(max) && Number(min) > Number(max)) {
+    return 'Minimum employees must not be above the maximum'
+  }
+  return null
+})
+
+function setHeadcount(key: HeadcountKey, value: string | number | null) {
+  headcount[key] = value
+  if (headcountError.value) return
+  const toCount = (raw: string | number | null) => (isBlank(raw) ? null : Number(raw))
+  patch({ headcount_min: toCount(headcount.headcount_min), headcount_max: toCount(headcount.headcount_max) })
 }
 
 const skillNames = ref<string[]>([])

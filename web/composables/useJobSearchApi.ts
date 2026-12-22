@@ -48,6 +48,13 @@ export interface JobSearchFilters {
   companies_none: string[]
   ats_kinds: string[]
   min_fit_score: number | null
+  industries_any: string[]
+  headcount_min: number | null
+  headcount_max: number | null
+  company_public: boolean | null
+  yc_only: boolean
+  founded_after: number | null
+  include_unknown_company: boolean
 }
 
 // PUT replaces the whole search, so anything omitted (filters included) returns to its default.
