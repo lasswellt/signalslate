@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "jobs-company-profiles",
-  "updated": "2026-12-22T19:31:27Z",
+  "updated": "2026-12-22T19:32:34Z",
   "tasks": [
     {
       "id": "T-001",
@@ -40,11 +40,60 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T19:32:34Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "for t in test_fact_is_unique_per_company_field_source test_news_is_unique_per_company_url test_stat_is_unique_per_company_week test_existing_database_gains_company_profile_columns test_profile_settings_defaults_and_bounds; do venv/bin/python -m pytest tests/test_jobs_company_tables.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 2331,
+            "tail": ".                                                                        [100%]\n1 passed, 4 deselected in 0.27s\n.                                                                        [100%]\n1 passed, 4 deselected in 0.27s\n.                                                                        [100%]\n1 passed, 4 deselected in 0.24s\n.                                                                        [100%]\n1 passed, 4 deselected in 0.27s\n.                                                                        [100%]\n1 passed, 4 deselected in 0.28s",
+            "recorded_at": "2026-12-22T19:32:34Z"
+          },
+          {
+            "cmd": "grep -qE '^class JobCompanyFact\\(SQLModel, table=True\\)' pipeline/db.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:32:34Z"
+          },
+          {
+            "cmd": "grep -qE '^class JobCompanyNews\\(SQLModel, table=True\\)' pipeline/db.py",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:32:34Z"
+          },
+          {
+            "cmd": "grep -qE '^class JobCompanyStat\\(SQLModel, table=True\\)' pipeline/db.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:32:34Z"
+          },
+          {
+            "cmd": "grep -q '^# JOBS_PROFILE_COMPANIES_PER_RUN=\\|^JOBS_PROFILE_COMPANIES_PER_RUN=' .env.example",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:32:34Z"
+          },
+          {
+            "cmd": "venv/bin/python -m pytest tests/test_job_tables.py tests/test_jobs_v2_tables.py tests/test_jobs_base.py -q",
+            "exit": 0,
+            "duration_ms": 583,
+            "tail": "...................................                                      [100%]\n35 passed in 0.38s",
+            "recorded_at": "2026-12-22T19:32:34Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Research: docs/research/2026-12-22_jobs-v2-search-first.md §Company data (per-field provenance).\npipeline/db.py:\n- JobCompany gains (all Optional, default None, NO index=True; init_db only ADDs COLUMNs): description:str, industry:str (\"; \"-joined names), hq:str, headcount:int, founded_year:int, is_public:bool, ticker:str, yc_batch:str, wikidata_id:str, profile_match:str (domain|name|manual|none), profile_refreshed_at:datetime (stamp of the last attempt, success or not).\n- JobCompanyFact: id, company_id (FK jobcompany.id, index), field:str, value:str (JSON text), source:str (wikidata|yc|postings|hn), source_url Optional[str], as_of Optional[datetime] (date the fact describes), fetched_at datetime default utcnow. UniqueConstraint(company_id, field, source).\n- JobCompanyNews: id, company_id (FK, index), title, url, discussion_url Optional, source (hn), published_at datetime, points Optional[int], fetched_at. UniqueConstraint(company_id, url).\n- JobCompanyStat: id, company_id (FK, index), week_start:str (ISO date of that week's Monday), open_postings:int. UniqueConstraint(company_id, week_start).\npipeline/jobs/__init__.py jobs_settings(): profile_companies_per_run (JOBS_PROFILE_COMPANIES_PER_RUN, default 40, min 0; 0 = no network lookups), profile_refresh_days (JOBS_PROFILE_REFRESH_DAYS, default 7, min 1), profile_delay_seconds (JOBS_PROFILE_DELAY_SECONDS, default 1.0, negative falls back), profile_sources (JOBS_PROFILE_SOURCES, default wikidata,yc,hn; use the existing _list_env). Follow the existing DEFAULT_* constants and _int_env/_float_env helpers.\n.env.example: the four keys, commented with defaults, in the Jobs block.\nMigration test: build a SQLite file with the pre-change jobcompany table (copy the approach of tests/test_jobs_v2_tables.py), run init_db, assert the new columns exist and old rows read back with None.",
       "reuse": {

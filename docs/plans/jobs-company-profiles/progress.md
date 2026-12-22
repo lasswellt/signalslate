@@ -6,3 +6,6 @@ Ruling: spec-defect; F-01..F-06 and A-01..A-07 folded into task notes and verify
 Ruling: spec-defect; G-01 (T-009 depends on T-008) and G-02 (ghost-job flags recorded as out of scope) fixed, advisories G-03..G-08 folded in; third review requested beyond the two-round limit under the owner's autonomous instruction
 ## 2026-12-22T19:31:27Z plan-review LGTM round 3
 Ruling: plan-review LGTM; 6 held-out checks; advisories H-01..H-05 folded into T-007, T-009, T-010, T-013
+## 2026-12-22T19:31:31Z build T-001 start (attempt 1)
+## 2026-12-22T19:32:34Z verify T-001 ok=true
+## 2026-12-22T19:32:34Z build wave 1 1/1 done
