@@ -22,6 +22,14 @@ export interface CompanyOut {
   status: string
   first_seen: string
   last_seen: string
+  industry: string | null
+  hq: string | null
+  headcount: number | null
+  founded_year: number | null
+  is_public: boolean | null
+  yc_batch: string | null
+  profile_match: string | null
+  profile_refreshed_at: string | null
   boards: BoardOut[]
 }
 
@@ -61,6 +69,8 @@ export interface PostingOut {
   closed_at: string | null
   fit_score: number | null
   fit_reason: string | null
+  // 0 when the posting's board row is missing, so there is no company to open.
+  company_id: number
   company_name: string
   ats_kind: string
   posted_at: string | null

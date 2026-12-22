@@ -86,6 +86,16 @@
                 <div>{{ rowProps.row.name }}</div>
                 <div class="text-caption text-grey-7">{{ rowProps.row.domain || 'No domain' }}</div>
               </q-td>
+              <q-td key="industry" :props="rowProps">
+                {{ rowProps.row.industry || '—' }}
+                <span
+                  v-if="rowProps.row.profile_match === 'name'"
+                  class="text-caption text-grey-7 q-ml-xs"
+                  :data-testid="`company-name-match-${rowProps.row.id}`"
+                >name match</span>
+              </q-td>
+              <q-td key="headcount" :props="rowProps">{{ formatNumber(rowProps.row.headcount) }}</q-td>
+              <q-td key="hq" :props="rowProps">{{ rowProps.row.hq || '—' }}</q-td>
               <q-td key="board" :props="rowProps">
                 <template v-if="primaryBoard(rowProps.row)">
                   {{ humanize(primaryBoard(rowProps.row)!.ats_kind) }}
@@ -112,6 +122,17 @@
               </q-td>
               <q-td key="actions" :props="rowProps">
                 <div class="row items-center q-gutter-xs no-wrap">
+                  <q-btn
+                    flat
+                    dense
+                    round
+                    icon="domain"
+                    :aria-label="`Profile of ${rowProps.row.name}`"
+                    :data-testid="`company-profile-${rowProps.row.id}`"
+                    @click="openProfile(rowProps.row.id)"
+                  >
+                    <q-tooltip>Profile</q-tooltip>
+                  </q-btn>
                   <q-btn
                     flat
                     dense
@@ -156,6 +177,8 @@
         </q-table>
       </div>
     </AsyncState>
+
+    <JobCompanyProfileDialog v-model="profileOpen" :company-id="profileCompanyId" @changed="loadCompanies" />
 
     <q-dialog v-model="addOpen">
       <q-card style="min-width: 320px" data-testid="jobs-company-add-dialog">
@@ -277,6 +300,7 @@ import type { QTableColumn } from 'quasar'
 import { useQuasar } from 'quasar'
 import { useJobsApi } from '~/composables/useJobsApi'
 import type { BoardOut, CompanyOut } from '~/composables/useJobsApi'
+import JobCompanyProfileDialog from '~/components/JobCompanyProfileDialog.vue'
 import AsyncState from '~/components/ui/AsyncState.vue'
 import EmptyState from '~/components/ui/EmptyState.vue'
 import StatusChip from '~/components/ui/StatusChip.vue'
@@ -308,6 +332,9 @@ const pagination = ref({ sortBy: 'name', descending: false, rowsPerPage: 25, pag
 
 const columns: QTableColumn[] = [
   { name: 'name', label: 'Company', field: 'name', align: 'left', sortable: true },
+  { name: 'industry', label: 'Industry', field: 'industry', align: 'left' },
+  { name: 'headcount', label: 'Employees', field: 'headcount', align: 'left' },
+  { name: 'hq', label: 'HQ', field: 'hq', align: 'left' },
   { name: 'board', label: 'Job board', field: 'board', align: 'left' },
   { name: 'confidence', label: 'Match confidence', field: 'confidence', align: 'left' },
   { name: 'resolved_by', label: 'Found by', field: 'resolved_by', align: 'left' },
@@ -340,6 +367,15 @@ async function loadCompanies() {
 onMounted(() => {
   void loadCompanies()
 })
+
+// Company profile
+const profileOpen = ref(false)
+const profileCompanyId = ref<number | null>(null)
+
+function openProfile(id: number) {
+  profileCompanyId.value = id
+  profileOpen.value = true
+}
 
 // Add company
 const addOpen = ref(false)
