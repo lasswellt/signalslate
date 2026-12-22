@@ -197,6 +197,9 @@ class JobCompany(SQLModel, table=True):
     status: str = "active"  # active | muted
     first_seen: datetime = Field(default_factory=utcnow)
     last_seen: datetime = Field(default_factory=utcnow)
+    # Lets board resolution back off from companies that keep coming up empty.
+    resolve_attempts: int = 0
+    resolve_attempted_at: Optional[datetime] = None
 
 
 class JobBoard(SQLModel, table=True):
@@ -244,6 +247,25 @@ class JobPosting(SQLModel, table=True):
     missed_polls: int = 0
     fit_score: Optional[int] = None  # 0-100
     fit_reason: Optional[str] = None
+    # Search fields. All nullable: not every ATS reports them, and rows polled before they existed
+    # stay empty until the next poll. No indexes, because _add_missing_columns() cannot add one.
+    description_text: Optional[str] = None
+    posted_at: Optional[datetime] = None
+    department: Optional[str] = None
+    workplace_type: Optional[str] = None
+    employment_type: Optional[str] = None
+    seniority: Optional[str] = None
+    salary_min: Optional[int] = None
+    salary_max: Optional[int] = None
+    salary_currency: Optional[str] = None
+    salary_period: Optional[str] = None
+    country: Optional[str] = None
+    region: Optional[str] = None
+    city: Optional[str] = None
+    lat: Optional[float] = None
+    lon: Optional[float] = None
+    locations_json: Optional[str] = None  # JSON text
+    skills: Optional[str] = None  # JSON text
 
     __table_args__ = (UniqueConstraint("board_id", "external_id"),)
 
