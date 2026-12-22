@@ -4,7 +4,7 @@ priority: P1
 created: 2026-12-22
 ship: manual
 risk: deep
-review_round: 2
+review_round: 3
 ---
 # Jobs company profiles: curated company data with provenance, and company filters
 
@@ -25,6 +25,7 @@ Give every followed company a profile built from free sources, each value carryi
 - SEC filings: sec.gov requires a contact email in the User-Agent, which must be the owner's own setting; left for a later change.
 - GDELT news: two spaced probe requests both answered HTTP 429 on 2026-12-22. Hacker News is the only news source.
 - H-1B (DOL LCA) and layoffs data: offline bulk imports, separate work.
+- Per-posting ghost-job flags (named in the research recommendation): not built. The profile shows only the share of a company's open postings older than 90 days; flagging single postings needs repost detection, which nothing stores yet.
 - LLM lookups for missing fields. No new LLM calls in this plan.
 - Logos.
 - Profiles for catalog boards that were never promoted to a company.
