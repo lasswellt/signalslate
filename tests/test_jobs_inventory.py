@@ -4,8 +4,9 @@ Tests for pipeline.jobs.inventory: resolve_pending() (JobCompany -> JobBoard) an
 pattern. resolve_fn/research_fn/get_adapter_fn are injected fakes — no real network, no real
 pipeline.jobs.resolve/research/ats calls.
 """
+import json
 import sys
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -452,3 +453,99 @@ def test_poll_board_upserts_one_board(session, monkeypatch):
     assert (summary.boards_polled, summary.postings_upserted) == (1, 1)
     assert session.exec(select(JobPosting)).one().board_id == board.id
     assert session.get(JobBoard, board.id).last_polled_at is not None
+
+
+# --------------------------------------------------------------------------------------------
+# normalized fields on upsert
+# --------------------------------------------------------------------------------------------
+
+
+def _raw(**overrides):
+    fields = dict(external_id="1", title="Engineer", url="https://acme.example/apply/1", description="desc")
+    fields.update(overrides)
+    return RawPosting(**fields)
+
+
+def _poll(session, board, raw):
+    inventory.poll_board(session, board, lambda kind: FakeAdapter(postings=[raw]))
+    return session.exec(select(JobPosting)).one()
+
+
+@pytest.fixture
+def board(session, monkeypatch):
+    monkeypatch.setattr(inventory, "jobs_settings", _settings)
+    return _board(session, _company(session).id)
+
+
+def test_upsert_stores_description_text_and_posted_at(session, board):
+    raw = _raw(
+        description="&lt;p&gt;Build things.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Ship&lt;/li&gt;&lt;/ul&gt;",
+        posted_at="2026-03-04T10:30:00-05:00",
+        department="Platform",
+        workplace_type="On-site",
+        employment_type="Full-time",
+    )
+
+    posting = _poll(session, board, raw)
+
+    assert posting.description_text == "Build things.\n\n- Ship"
+    assert posting.posted_at == datetime(2026, 3, 4, 15, 30)
+    assert (posting.department, posting.workplace_type, posting.employment_type) == (
+        "Platform", "onsite", "Full-time")
+
+
+def test_upsert_stores_parsed_salary_seniority_place_skills(session, board):
+    raw = _raw(
+        title="Senior Engineer",
+        description="<p>We use Python and PostgreSQL.</p>",
+        location="Austin, TX; Remote",
+        comp_text="$150,000 - $180,000",
+    )
+
+    posting = _poll(session, board, raw)
+
+    assert posting.seniority == "senior"
+    assert (posting.salary_min, posting.salary_max, posting.salary_currency, posting.salary_period) == (
+        150000, 180000, "USD", "year")
+    assert (posting.city, posting.region, posting.country) == ("Austin", "TX", "US")
+    assert posting.lat is not None and posting.lon is not None
+    assert posting.workplace_type == "remote"
+    assert [place["city"] for place in json.loads(posting.locations_json)] == ["Austin"]
+    assert {"Python", "PostgreSQL"} <= set(json.loads(posting.skills))
+
+
+def test_existing_row_without_description_is_backfilled(session, board):
+    raw = _raw(title="Senior Engineer", description="<p>Python</p>")
+    unchanged_hash = inventory.content_hash(raw.title, raw.description, apply_url=raw.url)
+    _posting(session, board.id, title=raw.title, content_hash=unchanged_hash)
+
+    posting = _poll(session, board, raw)
+
+    assert posting.content_hash == unchanged_hash
+    assert (posting.description_text, posting.seniority) == ("Python", "senior")
+
+
+def test_unchanged_posting_is_not_renormalized(session, board, monkeypatch):
+    calls = []
+
+    def counting(value):
+        calls.append(value)
+        return "text"
+
+    monkeypatch.setattr(inventory, "html_to_text", counting)
+
+    _poll(session, board, _raw())
+    posting = _poll(session, board, _raw(department="Data"))
+
+    assert len(calls) == 1
+    assert posting.department == "Data"  # not part of content_hash, so copied on every poll
+
+    _poll(session, board, _raw(description="changed"))
+    assert len(calls) == 2
+
+
+def test_bad_posted_at_is_stored_as_none(session, board):
+    posting = _poll(session, board, _raw(posted_at="Posted 3 Days Ago"))
+
+    assert posting.posted_at is None
+    assert posting.description_text == "desc"

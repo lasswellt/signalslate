@@ -43,13 +43,17 @@ Design decisions (docs/_research/2026-09-21_jobs-collector.md §Dedup / change d
   resolve_pending() and once per board in poll_board(), mirroring pipeline/domains/inventory.py's
   _sync_one() (one commit per connection, covering every row touched for that connection, not
   per-row) — a later company/board's failure can't discard an earlier one's already-flushed change.
+- Search fields are parsed here, once, so queries never re-read markup. Parsing reruns only when
+  content_hash changes or description_text is empty, which also backfills older rows. Fields the
+  adapter reports directly are not all covered by content_hash, so they are copied on every poll.
 - resolve_fn/research_fn/get_adapter_fn are injectable keyword args, matching sync_all's
   registrar_factory and refresh_snapshots' inspect_fn: tests exercise the real upsert/missed_polls
   logic against fakes rather than mocking pipeline.jobs.resolve/research/ats.
 """
+import json
 import logging
-from dataclasses import dataclass
-from datetime import timedelta
+from dataclasses import asdict, dataclass
+from datetime import datetime, timedelta, timezone
 from typing import Callable, Optional
 
 from sqlalchemy.exc import IntegrityError
@@ -59,9 +63,12 @@ from pipeline import db
 from pipeline.clock import utcnow
 from pipeline.db import JobBoard, JobCompany, JobPosting
 from pipeline.jobs import content_hash, jobs_settings
-from pipeline.jobs.ats import AtsAdapter, get_adapter
+from pipeline.jobs.ats import AtsAdapter, RawPosting, get_adapter
+from pipeline.jobs.geo import Place, parse_location
+from pipeline.jobs.normalize import html_to_text, parse_salary, parse_seniority
 from pipeline.jobs.research import research_company
 from pipeline.jobs.resolve import ResolveResult, resolve_company
+from pipeline.jobs.skills import extract_skills
 
 _log = logging.getLogger(__name__)
 
@@ -176,6 +183,58 @@ def resolve_pending(
     return summary
 
 
+def _parse_posted_at(value: Optional[str]) -> Optional[datetime]:
+    """An ATS date string as naive UTC, or None when it is not ISO 8601 (e.g. "Posted Today")."""
+    try:
+        parsed = datetime.fromisoformat(value.strip())
+        if parsed.tzinfo is not None:
+            parsed = parsed.astimezone(timezone.utc).replace(tzinfo=None)
+    except (AttributeError, ValueError, OverflowError):
+        return None
+    return parsed
+
+
+def _workplace(value: Optional[str]) -> Optional[str]:
+    """The ATS's own wording ("On-site", "OnSite") as "remote", "hybrid", "onsite" or None."""
+    key = "".join(ch for ch in (value or "").lower() if ch.isalpha())
+    return key if key in ("remote", "hybrid", "onsite") else None
+
+
+def _normalize(posting: JobPosting, raw: RawPosting) -> None:
+    """Fills the parsed search fields. A parser failure leaves description_text empty, so the
+    next poll tries again."""
+    try:
+        text = html_to_text(raw.description)
+        salary = parse_salary(raw.comp_text)
+        if salary.salary_min is None:
+            salary = parse_salary(text)
+        location = parse_location(raw.location)
+        skills = extract_skills(f"{raw.title}\n{text}")
+        seniority = parse_seniority(raw.title)
+    except Exception as exc:  # one unparseable posting must never stop the others
+        _log.warning("jobs normalize: posting on board %s failed: %s", posting.board_id, type(exc).__name__)
+        posting.description_text = None
+        return
+
+    primary = location.places[0] if location.places else Place()
+    posting.description_text = text
+    posting.seniority = seniority
+    posting.salary_min = salary.salary_min
+    posting.salary_max = salary.salary_max
+    posting.salary_currency = salary.currency
+    posting.salary_period = salary.period
+    posting.country = primary.country
+    posting.region = primary.region
+    posting.city = primary.city
+    posting.lat = primary.lat
+    posting.lon = primary.lon
+    posting.locations_json = json.dumps([asdict(place) for place in location.places])
+    posting.skills = json.dumps(skills)
+    posting.workplace_type = _workplace(raw.workplace_type) or (
+        "hybrid" if location.hybrid else "remote" if location.remote or raw.remote else None
+    )
+
+
 def _upsert_postings(
     session: "db.Session", board: JobBoard, raw_postings: list, now,
 ) -> tuple[int, int, int]:
@@ -195,6 +254,7 @@ def _upsert_postings(
             location=raw.location, remote=raw.remote, comp_text=raw.comp_text, apply_url=raw.url,
         )
         posting = existing_by_external_id.get(raw.external_id)
+        stale = posting is None or posting.content_hash != new_hash or not posting.description_text
         if posting is None:
             posting = JobPosting(
                 board_id=board.id,
@@ -221,6 +281,12 @@ def _upsert_postings(
             if posting.closed_at is not None:
                 posting.closed_at = None
                 reopened += 1
+        if stale:
+            _normalize(posting, raw)
+        posting.posted_at = _parse_posted_at(raw.posted_at)
+        posting.department = raw.department
+        posting.employment_type = raw.employment_type
+        posting.workplace_type = _workplace(raw.workplace_type) or posting.workplace_type
         session.add(posting)
         upserted += 1
 
