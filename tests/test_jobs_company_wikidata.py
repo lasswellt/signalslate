@@ -239,3 +239,9 @@ def test_business_description_words_cover_contractors_and_plurals():
         assert wikidata._BUSINESS_RE.search(text), text
     for text in ("family of beetles", "fictional character in the Gremlins franchise", "long, narrow band of color"):
         assert not wikidata._BUSINESS_RE.search(text), text
+
+
+def test_a_product_brand_is_not_a_business_description():
+    from pipeline.jobs.company import wikidata
+
+    assert not wikidata._BUSINESS_RE.search("brand of Japanese action figures")

@@ -164,3 +164,20 @@ def test_stale_share_needs_five_open_postings():
         _post(session, bid)
         derive_all(session, now=NOW)
         assert _values(session, cid)["stale_share"] == 0.33
+
+
+def test_salary_range_ignores_extremes_once_there_are_ten_postings():
+    from types import SimpleNamespace
+
+    from pipeline.jobs.company import derived
+
+    def row(low, high):
+        return SimpleNamespace(salary_min=low, salary_max=high, salary_currency="USD")
+
+    rows = [row(100_000 + i * 1_000, 150_000 + i * 1_000) for i in range(18)]
+    rows += [row(10_000, 12_000), row(200_000, 900_000)]
+    found = derived._salary_range(rows)
+    assert (found["min"], found["max"], found["postings"]) == (101_000, 166_000, 20)
+    # Too few postings to call anything an outlier: the plain minimum and maximum stand.
+    few = derived._salary_range(rows[:3] + [row(10_000, 12_000)])
+    assert (few["min"], few["max"]) == (10_000, 152_000)

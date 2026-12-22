@@ -28,7 +28,7 @@ _LEGAL_SUFFIX_RE = re.compile(r"[,\s]+(?:inc|llc|ltd|corp|gmbh|co)\.?$")
 _BUSINESS_RE = re.compile(
     r"\b(?:compan(?:y|ies)|corporation|business|startup|start-up|firm|manufacturer|maker|bank|retailer"
     r"|software|platform|services?|provider|airline|studio|agency|contractor|developer|vendor"
-    r"|enterprise|conglomerate|publisher|marketplace|insurer|operator|brand|chain)\b",
+    r"|enterprise|conglomerate|publisher|marketplace|insurer|operator)\b",
     re.IGNORECASE,
 )
 _TIME_RE = re.compile(r"\+([0-9]{4})-([0-9]{2})-([0-9]{2})T")

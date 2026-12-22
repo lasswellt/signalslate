@@ -55,6 +55,10 @@ def _remote_policy(mix: dict[str, int]) -> Optional[str]:
     return "mixed"
 
 
+# Postings needed before the pay range is cut to the 10th-90th percentile.
+_TRIM_FROM = 10
+
+
 def _salary_range(rows: list[Any]) -> Optional[dict[str, Any]]:
     # Amounts in different currencies cannot be compared, and one without a currency means nothing.
     paid = [row for row in rows if row.salary_min is not None and row.salary_currency]
@@ -63,11 +67,16 @@ def _salary_range(rows: list[Any]) -> Optional[dict[str, Any]]:
     currencies = Counter(row.salary_currency for row in paid)
     currency = _ranked(currencies, 1)[0]["name"]
     chosen = [row for row in paid if row.salary_currency == currency]
+    lows = sorted(row.salary_min for row in chosen)
+    highs = sorted(
+        row.salary_max if row.salary_max is not None else row.salary_min for row in chosen
+    )
+    # With enough postings, drop the extremes: one mis-parsed amount (a bonus read as pay, a
+    # monthly figure) would otherwise set the whole company's range.
+    trimmed = len(chosen) >= _TRIM_FROM
     return {
-        "min": min(row.salary_min for row in chosen),
-        "max": max(
-            row.salary_max if row.salary_max is not None else row.salary_min for row in chosen
-        ),
+        "min": lows[len(lows) // 10] if trimmed else lows[0],
+        "max": highs[len(highs) - 1 - len(highs) // 10] if trimmed else highs[-1],
         "currency": currency,
         "postings": len(chosen),
     }
