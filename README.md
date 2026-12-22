@@ -439,8 +439,8 @@ npm test
   immediately.
 - **Domains** (`/domains`, plus `/domains/watchlist`, `/domains/ideas`, `/domains/purchases`) — see
   [Domains](#domains).
-- **Jobs** (`/jobs`, plus `/jobs/companies`, `/jobs/applications`, `/jobs/profile`) — see
-  [Jobs](#jobs).
+- **Jobs** (`/jobs`, plus `/jobs/searches`, `/jobs/companies`, `/jobs/applications`,
+  `/jobs/profile`) — see [Jobs](#jobs).
 - **Packages** (`/packages`) — see [Packages](#packages).
 
 The sidebar labels the first four Overview, Runs, Schedule and Accounts; the routes are as listed.
@@ -514,6 +514,10 @@ purchasable — only that the flow itself works.
 
 ## Jobs
 
+Jobs is search-first: you define [saved searches](#saved-searches), and the daily job matches
+postings against them, both from companies you already follow and from a public
+[board catalog](#board-catalog-and-sweep). Company-first discovery still works alongside it.
+
 A **Jobs** page and daily job discover companies from a manual watchlist, YC's public "hiring now"
 list, HN's "Who is hiring" threads, and job-alert emails already flowing through your Gmail/M365
 collectors; resolve each company to a real ATS board (Greenhouse, Lever, Ashby, Workday,
@@ -521,8 +525,87 @@ SmartRecruiters, Workable, Rippling, BambooHR, Recruitee, Personio, or a generic
 JSON-LD fallback); poll those boards daily; score new postings against your profile with Claude;
 and surface high-fit postings, closures and application updates in the morning digest.
 
-Company sources, targeting and your profile/answer bank are configured in the web UI, not in
-`.env`; `.env` only holds the refresh schedule and the two Anthropic API spend caps below.
+Saved searches, company sources, targeting and your profile/answer bank are configured in the web
+UI, not in `.env`; `.env` holds the refresh schedule, the score threshold, the closing and retry
+rules, the [sweep settings](#sweep-budget-and-settings) and the two Anthropic API spend caps below.
+
+The daily job (`JOBS_REFRESH_CRON`) runs in this order: resolve companies, poll boards (muted
+companies are skipped), import the board catalog if it is empty or more than 7 days old, sweep the
+catalog, score, then re-run every enabled search.
+
+### Saved searches
+
+Create, edit, run and delete them on `/jobs/searches`. A new or edited search matches the stored
+postings at once, and the form shows how many match before you save. Results page, sort by posting
+date, first match, fit score or salary, and mark new matches as seen. Closed postings are hidden.
+A search with notify on puts its new matches in the morning digest (at most 10 per search, then a
+count of the rest).
+
+Every filter you set must pass; entries within one "any" list, and multiple places, are
+alternatives.
+
+| Filter | API keys |
+|---|---|
+| Title: any of, all of, none of | `title_any`, `title_all`, `title_none` |
+| Title or description: any of, all of, none of | `keywords_any`, `keywords_all`, `keywords_none` |
+| Skills: any of, all of (from the bundled list, or your own phrase) | `skills_any`, `skills_all` |
+| Places with a radius | `locations` |
+| Remote, hybrid, on-site | `workplace` |
+| Keep postings with an unknown location (default on) | `include_unknown_location` |
+| Seniority | `seniority` |
+| Minimum yearly salary and its currency | `salary_min`, `salary_currency` |
+| Keep postings with no usable salary (default on) | `include_unknown_salary` |
+| Posted within N days | `posted_within_days` |
+| Excluded companies | `companies_none` |
+| Countries (ISO alpha-2), API only | `countries` |
+| Employment types, API only | `employment_types` |
+| ATS platforms, API only | `ats_kinds` |
+| Minimum fit score (0-100), API only | `min_fit_score` |
+
+A quoted term must appear as a phrase; otherwise all of its words must appear somewhere. A posting
+that does not state its seniority or employment type is not excluded by those filters. There is no
+currency conversion: a salary in another currency counts as unknown. `min_fit_score` excludes
+unscored postings (the sweep ignores it, since unstored postings have no score). With
+`remote` selected, remote postings are not limited by the radius.
+
+### Board catalog and sweep
+
+The catalog is a list of public company job boards, imported from the per-platform CSVs of
+[kalil0321/ats-scrapers](https://github.com/kalil0321/ats-scrapers) at run time (or with **Import**
+on `/jobs/searches`, which also shows per-platform counts). The sweep visits a slice of it each
+run, never-visited boards first, then the longest unvisited. A board with a posting that matches any
+enabled search becomes a followed company with all of its open postings stored; a board with no
+match stores no company or postings. With no enabled search, nothing is swept. A board that fails
+3 times in a row is marked dead and skipped.
+
+#### Sweep budget and settings
+
+| `.env` key | Default | Meaning |
+|---|---|---|
+| `JOBS_SWEEP_BOARDS_PER_RUN` | `1500` | Most catalog boards visited per run; `0` visits none |
+| `JOBS_SWEEP_DELAY_SECONDS` | `0.5` | Pause between the sweep's board requests |
+| `JOBS_CATALOG_KINDS` | `greenhouse,lever,ashby` | Platforms the catalog import covers |
+| `JOBS_RESOLVE_RETRY_DAYS` | `7` | Days before retrying a company whose board could not be found (minimum 1) |
+
+### Postings API
+
+`GET /api/jobs/postings` returns one page (`limit`, default 100, maximum 500; `offset`) sorted in
+the API by `sort=last_seen|first_seen|fit`, descending by default. `GET /api/jobs/postings/count`
+takes the same filters and returns the total. The posting detail route also returns the plain-text
+description.
+
+### Not covered yet
+
+- Aggregator and job-board sources (TheirStack, Adzuna, USAJOBS, SerpApi, remote boards, and
+  postings taken from alert emails). Coverage is followed companies plus the board catalog.
+- Company profiles and company-attribute filters, ghost-job flags and H-1B data.
+
+### Data attribution
+
+- Place data: [GeoNames](https://www.geonames.org/) `cities15000`, licensed
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); shipped trimmed in
+  `pipeline/jobs/data/`.
+- Board lists: [kalil0321/ats-scrapers](https://github.com/kalil0321/ats-scrapers).
 
 ### No LinkedIn or Indeed scraping
 
