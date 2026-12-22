@@ -80,6 +80,44 @@ def test_jobs_settings_invalid_max_score_per_run_fails_closed(env):
     assert settings.max_score_per_run == 50
 
 
+def test_sweep_settings_defaults(env):
+    env("")
+    settings = jobs.jobs_settings()
+    assert settings.sweep_boards_per_run == 1500
+    assert settings.sweep_delay_seconds == 0.5
+    assert settings.catalog_kinds == ("greenhouse", "lever", "ashby")
+    assert settings.resolve_retry_days == 7
+
+
+def test_sweep_settings_read_env(env):
+    env(
+        "JOBS_SWEEP_BOARDS_PER_RUN=0\n"
+        "JOBS_SWEEP_DELAY_SECONDS=1.5\n"
+        "JOBS_CATALOG_KINDS=lever\n"
+        "JOBS_RESOLVE_RETRY_DAYS=1\n"
+    )
+    settings = jobs.jobs_settings()
+    assert settings.sweep_boards_per_run == 0
+    assert settings.sweep_delay_seconds == 1.5
+    assert settings.catalog_kinds == ("lever",)
+    assert settings.resolve_retry_days == 1
+
+
+def test_missed_polls_below_one_falls_back_to_default(env):
+    env("JOBS_MISSED_POLLS_TO_CLOSE=0\nJOBS_SWEEP_BOARDS_PER_RUN=-1\nJOBS_RESOLVE_RETRY_DAYS=0\n")
+    settings = jobs.jobs_settings()
+    assert settings.missed_polls_to_close == 3
+    assert settings.sweep_boards_per_run == 1500
+    assert settings.resolve_retry_days == 7
+
+
+def test_catalog_kinds_parsed_as_list(env):
+    env("JOBS_CATALOG_KINDS= Greenhouse, ashby ,,\n")
+    assert jobs.jobs_settings().catalog_kinds == ("greenhouse", "ashby")
+    env("JOBS_CATALOG_KINDS= , \n")
+    assert jobs.jobs_settings().catalog_kinds == ("greenhouse", "lever", "ashby")
+
+
 # --- slug_candidates -------------------------------------------------------------------
 
 
