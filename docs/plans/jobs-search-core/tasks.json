@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "jobs-search-core",
-  "updated": "2026-12-22T18:12:50Z",
+  "updated": "2026-12-22T18:20:53Z",
   "tasks": [
     {
       "id": "T-001",
@@ -1326,11 +1326,60 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "in_progress",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T18:13:33Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -qE 'sweep_catalog' api/scheduler.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:13:27Z"
+          },
+          {
+            "cmd": "grep -qE 'rematch_all' api/scheduler.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:13:28Z"
+          },
+          {
+            "cmd": "grep -qE 'import_catalog' api/scheduler.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:13:28Z"
+          },
+          {
+            "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" api/scheduler.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:13:28Z"
+          },
+          {
+            "cmd": "for t in test_jobs_refresh_runs_steps_in_order test_failing_step_does_not_stop_later_steps test_catalog_import_runs_only_when_empty_or_stale test_rematch_runs_after_scoring; do venv/bin/python -m pytest tests/test_scheduler_jobs.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 4274,
+            "tail": ".                                                                        [100%]\n1 passed, 13 deselected in 0.82s\n.                                                                        [100%]\n1 passed, 13 deselected in 0.68s\n...                                                                      [100%]\n3 passed, 11 deselected in 0.65s\n.                                                                        [100%]\n1 passed, 13 deselected in 0.67s",
+            "recorded_at": "2026-12-22T18:13:32Z"
+          },
+          {
+            "cmd": "venv/bin/python -m pytest tests/test_scheduler_jobs.py -q",
+            "exit": 0,
+            "duration_ms": 1042,
+            "tail": "..............                                                           [100%]\n14 passed in 0.71s",
+            "recorded_at": "2026-12-22T18:13:33Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "_run_jobs_scheduled order: resolve_pending, poll_all, import_catalog when the catalog is empty or its newest added_at is older than 7 days, sweep_catalog, score_new, rematch_all (so min_fit_score and posted_within_days reflect fresh scores and dates). One job, sequential, single SQLite writer. Each step runs in its own try; on failure the session is rolled back, the failure logged, and later steps still run. Tests (named in verify) in tests/test_scheduler_jobs.py: test_jobs_refresh_runs_steps_in_order, test_failing_step_does_not_stop_later_steps, test_catalog_import_runs_only_when_empty_or_stale, test_rematch_runs_after_scoring. Catalog staleness uses max(JobBoardCatalog.last_seen_at) (A-5)."
     },
@@ -1538,11 +1587,53 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "in_progress",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T18:13:07Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -qE '@router\\.post\\(\"/jobs/searches/preview\"' api/routers/job_search.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:13:03Z"
+          },
+          {
+            "cmd": "grep -qE '@router\\.get\\(\"/jobs/places\"' api/routers/job_search.py",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:13:03Z"
+          },
+          {
+            "cmd": "grep -qE '@router\\.get\\(\"/jobs/catalog\"' api/routers/job_search.py",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:13:03Z"
+          },
+          {
+            "cmd": "for t in test_preview_returns_total_and_sample_without_saving test_places_suggests_cities test_skills_lists_canonical_names test_catalog_status_counts_per_kind test_catalog_import_adds_rows; do venv/bin/python -m pytest tests/test_api_job_search_support.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 2848,
+            "tail": "ings.html\n1 passed, 4 deselected, 1 warning in 0.43s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 4 deselected, 1 warning in 0.32s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 4 deselected, 1 warning in 0.33s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 4 deselected, 1 warning in 0.33s",
+            "recorded_at": "2026-12-22T18:13:06Z"
+          },
+          {
+            "cmd": "venv/bin/python -m pytest tests/test_api_job_search.py -q",
+            "exit": 0,
+            "duration_ms": 813,
+            "tail": "........                                                                 [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n8 passed, 1 warning in 0.57s",
+            "recorded_at": "2026-12-22T18:13:07Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "POST /jobs/searches/preview (filters in body; returns total and first 25 matches over stored open postings, saves nothing), GET /jobs/places?q= (suggest_places, max 10), GET /jobs/skills (canonical names and categories), GET /jobs/catalog (counts per ATS kind: total, swept, promoted, dead; last import time), POST /jobs/catalog/import (runs import_catalog in the request with a timeout, like _research_with_timeout in api/routers/jobs.py). Tests (named in verify): test_preview_returns_total_and_sample_without_saving, test_places_suggests_cities, test_skills_lists_canonical_names, test_catalog_status_counts_per_kind, test_catalog_import_adds_rows. Catalog last import time is max(last_seen_at) (A-5).",
       "reuse": {
@@ -1785,11 +1876,95 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T18:14:07Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -qE 'export function useJobSearchApi' web/composables/useJobSearchApi.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:14:03Z"
+          },
+          {
+            "cmd": "grep -qE '/jobs/searches' web/composables/useJobSearchApi.ts",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:14:03Z"
+          },
+          {
+            "cmd": "grep -qE '/jobs/places' web/composables/useJobSearchApi.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:14:03Z"
+          },
+          {
+            "cmd": "! grep -nE 'TODO|PLACEHOLDER' web/composables/useJobSearchApi.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:14:03Z"
+          },
+          {
+            "cmd": "grep -qF 'lists saved searches' web/tests/useJobSearchApi.test.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:14:03Z"
+          },
+          {
+            "cmd": "grep -qF 'creates a saved search' web/tests/useJobSearchApi.test.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:14:03Z"
+          },
+          {
+            "cmd": "grep -qF 'fetches a results page' web/tests/useJobSearchApi.test.ts",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:14:03Z"
+          },
+          {
+            "cmd": "grep -qF 'previews filters without saving' web/tests/useJobSearchApi.test.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:14:03Z"
+          },
+          {
+            "cmd": "grep -qF 'suggests places' web/tests/useJobSearchApi.test.ts",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:14:03Z"
+          },
+          {
+            "cmd": "grep -qF 'reads catalog status' web/tests/useJobSearchApi.test.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:14:03Z"
+          },
+          {
+            "cmd": "cd web && npx vitest run tests/useJobSearchApi.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 3775,
+            "tail": "\n RUN  v5.0.1 /home/lasswellt/Projects/signalslate/web\n\nstdout | tests/useJobSearchApi.test.ts\n<Suspense> is an experimental feature and its API will likely change.\n\n···············\n\n Test Files  1 passed (1)\n      Tests  15 passed (15)\n   Start at  13:14:04\n   Duration  2.52s (tests 86%, environment 9%, transform 2%, setup 1%)",
+            "recorded_at": "2026-12-22T18:14:07Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "All exported types prefixed JobSearch (Nuxt auto-import collision, progress.md T-031 ruling). Uses the request helper under web/utils/api. Test titles (grepped in verify): 'lists saved searches'; 'creates a saved search'; 'fetches a results page'; 'previews filters without saving'; 'suggests places'; 'reads catalog status'. Paths in the composable are written without the /api prefix (the url helper adds it), as in useJobsApi.ts.",
       "reuse": {
@@ -1852,11 +2027,74 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T18:15:54Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -qE 'data-testid=\"job-search-filter-form\"' web/components/JobSearchFilterForm.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:15:50Z"
+          },
+          {
+            "cmd": "grep -qE 'radius' web/components/JobSearchFilterForm.vue",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:15:50Z"
+          },
+          {
+            "cmd": "! grep -nE 'TODO|PLACEHOLDER' web/components/JobSearchFilterForm.vue",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:15:50Z"
+          },
+          {
+            "cmd": "grep -qF 'emits updated filters when a title term is added' web/tests/JobSearchFilterForm.test.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:15:50Z"
+          },
+          {
+            "cmd": "grep -qF 'adds a place with a radius' web/tests/JobSearchFilterForm.test.ts",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:15:50Z"
+          },
+          {
+            "cmd": "grep -qF 'toggles workplace types' web/tests/JobSearchFilterForm.test.ts",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:15:50Z"
+          },
+          {
+            "cmd": "grep -qF 'shows the live match count' web/tests/JobSearchFilterForm.test.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:15:50Z"
+          },
+          {
+            "cmd": "cd web && npx vitest run tests/JobSearchFilterForm.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 4505,
+            "tail": "\n RUN  v5.0.1 /home/lasswellt/Projects/signalslate/web\n\nstdout | tests/JobSearchFilterForm.test.ts\n<Suspense> is an experimental feature and its API will likely change.\n\n····\n\n Test Files  1 passed (1)\n      Tests  4 passed (4)\n   Start at  13:15:51\n   Duration  3.07s (tests 48%, transform 36%, import 7%, environment 7%, setup 1%)",
+            "recorded_at": "2026-12-22T18:15:54Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "v-model of a JobSearchFilters object. Chip inputs for term lists; skills select fed by GET /jobs/skills with free entry; place picker fed by GET /jobs/places with a radius per place; debounced call to preview shows the match count. Follows web/DESIGN.md; every input has a data-testid. Test titles (grepped in verify): 'emits updated filters when a title term is added'; 'adds a place with a radius'; 'toggles workplace types'; 'shows the live match count'.",
       "reuse": {
@@ -1928,11 +2166,88 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T18:17:56Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -qE 'to=\"/jobs/searches\"' web/pages/jobs.vue",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:17:52Z"
+          },
+          {
+            "cmd": "grep -qE 'useJobSearchApi' web/pages/jobs/searches.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:17:52Z"
+          },
+          {
+            "cmd": "grep -qE 'JobSearchFilterForm' web/pages/jobs/searches.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:17:52Z"
+          },
+          {
+            "cmd": "! grep -nE 'TODO|PLACEHOLDER' web/pages/jobs/searches.vue",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:17:52Z"
+          },
+          {
+            "cmd": "grep -qF 'lists saved searches with unseen counts' web/tests/job-searches.test.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:17:52Z"
+          },
+          {
+            "cmd": "grep -qF 'creates a search from the dialog' web/tests/job-searches.test.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:17:52Z"
+          },
+          {
+            "cmd": "grep -qF 'pages through results' web/tests/job-searches.test.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:17:52Z"
+          },
+          {
+            "cmd": "grep -qF 'marks results seen' web/tests/job-searches.test.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:17:52Z"
+          },
+          {
+            "cmd": "grep -qF 'shows the empty state' web/tests/job-searches.test.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:17:52Z"
+          },
+          {
+            "cmd": "cd web && npx vitest run tests/job-searches.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 4106,
+            "tail": "\n RUN  v5.0.1 /home/lasswellt/Projects/signalslate/web\n\nstdout | tests/job-searches.test.ts\n<Suspense> is an experimental feature and its API will likely change.\n\n·······\n\n Test Files  1 passed (1)\n      Tests  7 passed (7)\n   Start at  13:17:53\n   Duration  2.80s (transform 50%, tests 32%, import 9%, environment 8%, setup 1%)",
+            "recorded_at": "2026-12-22T18:17:56Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Tab added to web/pages/jobs.vue after Postings. Results rows open the existing JobDetailDialog and offer the existing apply flow. Empty state explains that results come from followed companies now and from the wider board catalog as the sweep reaches them. Test titles (grepped in verify): 'lists saved searches with unseen counts'; 'creates a search from the dialog'; 'pages through results'; 'marks results seen'; 'shows the empty state'.",
       "reuse": {
@@ -1988,13 +2303,62 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T18:19:21Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -qE 'data-testid=\"job-catalog-card\"' web/components/JobCatalogCard.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:19:17Z"
+          },
+          {
+            "cmd": "grep -qE 'JobCatalogCard' web/pages/jobs/searches.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:19:17Z"
+          },
+          {
+            "cmd": "! grep -nE 'TODO|PLACEHOLDER' web/components/JobCatalogCard.vue",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:19:18Z"
+          },
+          {
+            "cmd": "grep -qF 'shows catalog counts per ATS' web/tests/JobCatalogCard.test.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:19:18Z"
+          },
+          {
+            "cmd": "grep -qF 'imports the catalog on click' web/tests/JobCatalogCard.test.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:19:18Z"
+          },
+          {
+            "cmd": "cd web && npx vitest run tests/JobCatalogCard.test.ts tests/job-searches.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 3526,
+            "tail": "\n RUN  v5.0.1 /home/lasswellt/Projects/signalslate/web\n\nstdout | tests/job-searches.test.ts\n<Suspense> is an experimental feature and its API will likely change.\n\nstdout | tests/JobCatalogCard.test.ts\n<Suspense> is an experimental feature and its API will likely change.\n\n··········\n\n Test Files  2 passed (2)\n      Tests  10 passed (10)\n   Start at  13:19:19\n   Duration  2.34s (transform 47%, tests 34%, environment 9%, import 8%, setup 2%)\n\n  Transform  transforming modules took 2.05s · 47% of tracked time, re-done on every run\n             persist transforms across runs with fsModuleCache: true\n             learn more: https://vitest.dev/guide/improving-performance#caching-between-reruns",
+            "recorded_at": "2026-12-22T18:19:21Z"
+          }
+        ]
+      },
       "origin": "plan",
-      "notes": "Shows per ATS kind: boards known, swept, promoted, dead; last import; Import button calls POST /jobs/catalog/import. Credits the dataset source by name. Test titles (grepped in verify): 'shows catalog counts per ATS'; 'imports the catalog on click'.",
+      "notes": "Shows per ATS kind: boards known, swept, promoted, dead; last import; Import button calls POST /jobs/catalog/import. Credits the dataset source by name. Test titles (grepped in verify): 'shows catalog counts per ATS'; 'imports the catalog on click'. The import route can answer 504 catalog_import_timeout while the import keeps running server-side: treat 504 as 'still importing', show that, and re-read GET /jobs/catalog.",
       "reuse": {
         "decision": "create",
         "searched": "rg -n \"q-card|HealthList|import-yc\" web/components/ web/pages/",
@@ -2028,11 +2392,25 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T18:14:25Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "for t in test_search_first_flow_end_to_end; do venv/bin/python -m pytest tests/test_jobs_search_e2e.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 1086,
+            "tail": ".                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 1 warning in 0.80s",
+            "recorded_at": "2026-12-22T18:14:25Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "test-only: the product is the scenario test; every production symbol it exercises is pinned by its own task. Fake adapters and a fake catalog fetch, real SQLite file, real routers through TestClient. Asserts: a non-matching board stays unpromoted, a matching board becomes a company and board with all postings stored, results page and sort work, a second sweep creates no duplicates, digest lists the new match. Test (named in verify): test_search_first_flow_end_to_end.",
       "reuse": {
@@ -2089,13 +2467,69 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T18:20:53Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -qE 'Saved searches' README.md",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:20:53Z"
+          },
+          {
+            "cmd": "grep -qE 'GeoNames' README.md",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:20:53Z"
+          },
+          {
+            "cmd": "grep -qE 'kalil0321/ats-scrapers' README.md",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:20:53Z"
+          },
+          {
+            "cmd": "grep -qE 'JOBS_SWEEP_BOARDS_PER_RUN' README.md",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:20:53Z"
+          },
+          {
+            "cmd": "grep -qE 'JOBS_RESOLVE_RETRY_DAYS' README.md",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:20:53Z"
+          },
+          {
+            "cmd": "grep -qiE 'saved search' CHANGELOG.md",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:20:53Z"
+          },
+          {
+            "cmd": "grep -qE '3\\.12' README.md",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:20:53Z"
+          }
+        ]
+      },
       "origin": "plan",
-      "notes": "README: how search-first works, the filter list, the sweep budget keys, what is not covered yet (aggregator sources, company profiles). Attribution: GeoNames (CC BY 4.0) and the kalil0321/ats-scrapers board lists. CHANGELOG: Unreleased section entry."
+      "notes": "README: how search-first works, the filter list, the sweep budget keys, what is not covered yet (aggregator sources, company profiles). Attribution: GeoNames (CC BY 4.0) and the kalil0321/ats-scrapers board lists. CHANGELOG: Unreleased section entry. Also document: GET /jobs/postings now pages (limit, offset) and sorts in the API (sort=last_seen|first_seen|fit, descending) with the total from /jobs/postings/count; GeoNames cities15000 is CC BY 4.0 (attribution line); the board list comes from kalil0321/ats-scrapers. Do not bump the version number or add a release date: add the entries under an Unreleased heading (or the file's existing convention for unreleased work); the release step sets the version. Read the code (api/routers/job_search.py, pipeline/jobs/sweep.py, .env.example) rather than guessing names."
     },
     {
       "id": "T-028",
@@ -2218,11 +2652,74 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T18:14:16Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -qE 'description_text' web/components/JobDetailDialog.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:14:12Z"
+          },
+          {
+            "cmd": "! grep -nE 'v-html' web/components/JobDetailDialog.vue",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:14:12Z"
+          },
+          {
+            "cmd": "grep -qE '/jobs/postings/count' web/composables/useJobsApi.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:14:12Z"
+          },
+          {
+            "cmd": "grep -qF 'shows the posting description as plain text' web/tests/JobDetailDialog.test.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:14:12Z"
+          },
+          {
+            "cmd": "grep -qF 'shows pay, seniority and skills' web/tests/JobDetailDialog.test.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:14:12Z"
+          },
+          {
+            "cmd": "grep -qF 'pages through postings using the count route' web/tests/jobs.test.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:14:12Z"
+          },
+          {
+            "cmd": "grep -qF 'countPostings calls the count route with the same filters' web/tests/useJobsApi.test.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:14:12Z"
+          },
+          {
+            "cmd": "cd web && npx vitest run tests/JobDetailDialog.test.ts tests/jobs.test.ts tests/useJobsApi.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 3648,
+            "tail": "\n RUN  v5.0.1 /home/lasswellt/Projects/signalslate/web\n\nstdout | tests/useJobsApi.test.ts\n<Suspense> is an experimental feature and its API will likely change.\n\nstdout | tests/JobDetailDialog.test.ts\n<Suspense> is an experimental feature and its API will likely change.\n\n···························stdout | tests/jobs.test.ts\n<Suspense> is an experimental feature and its API will likely change.\n\n·························\n\n Test Files  3 passed (3)\n      Tests  52 passed (52)\n   Start at  13:14:13\n   Duration  2.38s (transform 48%, tests 32%, environment 12%, import 6%, setup 2%)\n\n  Transform  transforming modules took 3.07s · 48% of tracked time, re-done on every run\n             persist transforms across runs with fsModuleCache: true\n             learn more: https://vitest.dev/guide/improving-performance#caching-between-reruns",
+            "recorded_at": "2026-12-22T18:14:16Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "JobDetailDialog fetches GET /jobs/postings/{id} for description_text and renders it as plain text (never v-html: descriptions are untrusted). Postings page uses limit/offset and GET /jobs/postings/count with a pager. useJobsApi gains getPosting, countPostings and paging params; type names stay Job-prefixed. Test titles (grepped in verify): in JobDetailDialog.test.ts 'shows the posting description as plain text' and 'shows pay, seniority and skills'; in jobs.test.ts 'pages through postings using the count route'; in useJobsApi.test.ts 'countPostings calls the count route with the same filters'. Supersedes T-024 (plan review R2-4: web/tests/useJobsApi.test.ts must be owned by this task)."
     }

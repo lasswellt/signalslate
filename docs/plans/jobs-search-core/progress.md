@@ -49,3 +49,21 @@ Ruling: waves (risk: deep); Agent dispatch; backend tasks in worktrees with venv
 ## 2026-12-22T18:12:32Z verify T-014 ok=true
 ## 2026-12-22T18:12:32Z build T-015 start (attempt 1)
 ## 2026-12-22T18:12:50Z verify T-019 ok=true
+## 2026-12-22T18:12:50Z build T-029 start (attempt 1)
+## 2026-12-22T18:13:07Z verify T-018 ok=true
+## 2026-12-22T18:13:07Z build T-021 start (attempt 1)
+## 2026-12-22T18:13:33Z verify T-015 ok=true
+## 2026-12-22T18:13:33Z build T-026 start (attempt 1)
+## 2026-12-22T18:14:07Z verify T-021 ok=true
+## 2026-12-22T18:14:07Z build T-022 start (attempt 1)
+## 2026-12-22T18:14:16Z verify T-029 ok=true
+## 2026-12-22T18:14:25Z verify T-026 ok=true
+## 2026-12-22T18:15:55Z verify T-022 ok=true
+## 2026-12-22T18:15:55Z build T-023 start (attempt 1)
+## 2026-12-22T18:17:56Z verify T-023 ok=true
+## 2026-12-22T18:17:56Z build T-025 start (attempt 1)
+## 2026-12-22T18:19:21Z verify T-025 ok=true
+## 2026-12-22T18:19:21Z build T-027 start (attempt 1)
+## 2026-12-22T18:20:53Z verify T-027 ok=true
+## 2026-12-22T18:21:19Z build complete 28/28 done
+Ruling: defer; postings list sort moved into the API after T-029 made paging server-side (fix commit 962ef68); pyright errors 343 -> 455, mostly Optional-id and test-fixture argument types, repo has no typecheck gate; live smoke against real boards ok (13,826 catalog rows, 24-board sweep, 92 postings)
