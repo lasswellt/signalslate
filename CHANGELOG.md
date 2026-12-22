@@ -4,6 +4,28 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-22
+### Added
+- Company profiles from Wikidata, the YC directory (yc-oss), stored postings and Hacker News, refreshed by the daily jobs run; `JOBS_PROFILE_COMPANIES_PER_RUN`, `JOBS_PROFILE_REFRESH_DAYS`, `JOBS_PROFILE_DELAY_SECONDS`, `JOBS_PROFILE_SOURCES`
+- Company profile dialog with per-value sources, manual refresh and Wikidata match correction; industry, employees and HQ columns on the companies list
+- Saved-search company filters: industry, employee count, public or not, YC only, founded in or after, and whether to keep unknown details
+- Saved-search form controls for countries, employment type, ATS and minimum fit score (previously API only)
+
+### Changed
+- The board resolver asks every system for a guessed slug and keeps the board with the most open jobs, instead of the first that answers
+- Postings that already match an enabled saved search are scored by the model even when their title is outside the profile's target roles (not for searches with a minimum fit score, which cannot match before scoring)
+- The search preview counts the 5,000 newest open postings and says when older ones were left out
+- `Retry-After` waits are capped at 60 seconds
+- The skill "Hiring" is now "Talent Acquisition" and no longer matches hiring boilerplate; stored postings keep the old tag until their text changes, so a search on the skill "Talent Acquisition" misses them until then
+
+### Fixed
+- A failure while matching saved searches no longer marks a polled board as failed
+- Two catalog imports can no longer run at once; a manual import during the daily one answers 409
+- Bare "Singapore", "Hong Kong" and "Luxembourg" locations get coordinates, so radius searches find them
+- Workday's relative dates ("Posted 5 Days Ago") are stored as posting dates
+- The "Internship" employment filter matches boards that say "Intern"
+- The board override dialog changed another company's board whenever company and board ids differed; it now addresses the company (`PUT /jobs/companies/{id}/board`), creates a board when there is none, offers every supported system, and rejects unknown systems, malformed Workday ids and boards another company follows
+
 ## [1.4.0] - 2026-12-22
 ### Added
 - Jobs saved searches: title, keyword, skill, place-with-radius, workplace, seniority, salary, age and exclusion filters, with preview, paged results, unseen markers and opt-in digest matches

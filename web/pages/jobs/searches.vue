@@ -417,6 +417,13 @@ function defaultFilters(): JobSearchFilters {
     companies_none: [],
     ats_kinds: [],
     min_fit_score: null,
+    industries_any: [],
+    headcount_min: null,
+    headcount_max: null,
+    company_public: null,
+    yc_only: false,
+    founded_after: null,
+    include_unknown_company: true,
   }
 }
 

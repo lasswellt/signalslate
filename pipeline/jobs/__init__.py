@@ -44,6 +44,10 @@ DEFAULT_SWEEP_BOARDS_PER_RUN = 1500
 DEFAULT_SWEEP_DELAY_SECONDS = 0.5
 DEFAULT_CATALOG_KINDS = ("greenhouse", "lever", "ashby")
 DEFAULT_RESOLVE_RETRY_DAYS = 7
+DEFAULT_PROFILE_COMPANIES_PER_RUN = 40
+DEFAULT_PROFILE_REFRESH_DAYS = 7
+DEFAULT_PROFILE_DELAY_SECONDS = 1.0
+DEFAULT_PROFILE_SOURCES = ("wikidata", "yc", "hn")
 
 _MAX_SLUG_CANDIDATES = 3
 _COMPANY_SUFFIX_TOKENS = frozenset({
@@ -70,6 +74,10 @@ class JobsSettings:
     sweep_delay_seconds: float = DEFAULT_SWEEP_DELAY_SECONDS
     catalog_kinds: tuple[str, ...] = DEFAULT_CATALOG_KINDS
     resolve_retry_days: int = DEFAULT_RESOLVE_RETRY_DAYS
+    profile_companies_per_run: int = DEFAULT_PROFILE_COMPANIES_PER_RUN  # 0 = no network lookups
+    profile_refresh_days: int = DEFAULT_PROFILE_REFRESH_DAYS
+    profile_delay_seconds: float = DEFAULT_PROFILE_DELAY_SECONDS
+    profile_sources: tuple[str, ...] = DEFAULT_PROFILE_SOURCES
 
 
 def _float_env(env: dict, key: str, default: float) -> float:
@@ -120,6 +128,10 @@ def jobs_settings() -> JobsSettings:
     """
     env = health.env()
     refresh_cron = (env.get("JOBS_REFRESH_CRON") or "").strip() or DEFAULT_REFRESH_CRON
+    profile_delay = _float_env(env, "JOBS_PROFILE_DELAY_SECONDS", DEFAULT_PROFILE_DELAY_SECONDS)
+    if profile_delay < 0:
+        _log.warning("jobs_settings: JOBS_PROFILE_DELAY_SECONDS is negative, using default")
+        profile_delay = DEFAULT_PROFILE_DELAY_SECONDS
 
     return JobsSettings(
         refresh_cron=refresh_cron,
@@ -141,6 +153,14 @@ def jobs_settings() -> JobsSettings:
         resolve_retry_days=_int_env(
             env, "JOBS_RESOLVE_RETRY_DAYS", DEFAULT_RESOLVE_RETRY_DAYS, 1
         ),
+        profile_companies_per_run=_int_env(
+            env, "JOBS_PROFILE_COMPANIES_PER_RUN", DEFAULT_PROFILE_COMPANIES_PER_RUN, 0
+        ),
+        profile_refresh_days=_int_env(
+            env, "JOBS_PROFILE_REFRESH_DAYS", DEFAULT_PROFILE_REFRESH_DAYS, 1
+        ),
+        profile_delay_seconds=profile_delay,
+        profile_sources=_list_env(env, "JOBS_PROFILE_SOURCES", DEFAULT_PROFILE_SOURCES),
     )
 
 

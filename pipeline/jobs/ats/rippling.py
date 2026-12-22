@@ -102,7 +102,11 @@ class RipplingAdapter:
             return None
         if not isinstance(data, dict) or "items" not in data:
             return None
-        return BoardInfo(board_id=slug, confidence=1.0)
+        items = data["items"]
+        # One page of the list, so a lower bound on a large board.
+        return BoardInfo(
+            board_id=slug, confidence=1.0, open_jobs=len(items) if isinstance(items, list) else None
+        )
 
     def list_postings(self, board_id: str) -> list[RawPosting]:
         """

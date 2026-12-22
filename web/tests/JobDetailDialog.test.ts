@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
+import JobCompanyProfileDialog from '~/components/JobCompanyProfileDialog.vue'
 import JobDetailDialog from '~/components/JobDetailDialog.vue'
 import type { ApplicationOut, PostingOut } from '~/composables/useJobsApi'
 
@@ -22,6 +23,7 @@ function posting(overrides: Partial<PostingOut> = {}): PostingOut {
     closed_at: null,
     fit_score: 82,
     fit_reason: 'Strong match on backend and infra experience.',
+    company_id: 3,
     company_name: 'Acme Corp',
     ats_kind: 'greenhouse',
     posted_at: null,
@@ -73,6 +75,9 @@ function stubApi() {
       }
       if (method === 'GET' && path === '/api/jobs/postings/42') {
         return { ...posting(), description_text: descriptionText }
+      }
+      if (method === 'GET' && path === '/api/jobs/companies/3/profile') {
+        throw apiFailure(404, { message: 'no profile' })
       }
       throw new Error(`unexpected ${method} ${path}`)
     },
@@ -153,6 +158,25 @@ describe('posting detail', () => {
   it('shows a closed banner when closed_at is set', async () => {
     await mountDialog({ closed_at: '2026-09-15T00:00:00Z' })
     expect($('job-closed-banner')).not.toBeNull()
+  })
+})
+
+describe('company profile', () => {
+  it('opens the company profile for the posting company', async () => {
+    const wrapper = await mountDialog()
+    const profile = () => wrapper.findComponent(JobCompanyProfileDialog)
+    expect(profile().props('modelValue')).toBe(false)
+
+    await click('posting-company')
+
+    expect(profile().props('modelValue')).toBe(true)
+    expect(profile().props('companyId')).toBe(3)
+  })
+
+  it('shows the company as plain text when the posting has no company', async () => {
+    await mountDialog({ company_id: 0 })
+    expect($('posting-company')).toBeNull()
+    expect($('job-details')?.textContent).toContain('Acme Corp')
   })
 })
 

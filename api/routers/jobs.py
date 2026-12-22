@@ -29,13 +29,15 @@ Design decisions:
   request forever. A timeout degrades to "no hit", the same shape research_company itself already
   returns on a call failure — it never surfaces as a 5xx.
 - Errors are {code, message} (api.errors.coded), never raw exception text.
-- PUT /jobs/boards/{id} is the manual override: it always sets resolved_by="manual",
+- PUT /jobs/companies/{id}/board (by company) and PUT /jobs/boards/{id} (by board) are the manual
+  override: it always sets resolved_by="manual",
   confidence=1.0 and a fresh verified_at, on the theory that a human confirming a board by hand is
   the most trustworthy signal available.
 """
 import concurrent.futures
 import json
 import logging
+import re
 from datetime import timedelta
 from typing import Annotated, Any, Literal, Optional
 
@@ -87,6 +89,14 @@ class CompanyOut(BaseModel):
     status: str
     first_seen: Optional[str]
     last_seen: Optional[str]
+    industry: Optional[str]
+    hq: Optional[str]
+    headcount: Optional[int]
+    founded_year: Optional[int]
+    is_public: Optional[bool]
+    yc_batch: Optional[str]
+    profile_match: Optional[str]
+    profile_refreshed_at: Optional[str]
     boards: list[BoardOut]
 
 
@@ -116,6 +126,7 @@ class PostingOut(BaseModel):
     closed_at: Optional[str]
     fit_score: Optional[int]
     fit_reason: Optional[str]
+    company_id: int
     company_name: str
     ats_kind: str
     posted_at: Optional[str]
@@ -155,7 +166,9 @@ def _board_out(row: JobBoard) -> BoardOut:
 
 def _company_out(row: JobCompany, session: Any) -> CompanyOut:
     assert row.id is not None  # row came from a select() on the DB, so it always has a primary key
-    boards = session.exec(select(JobBoard).where(JobBoard.company_id == row.id)).all()
+    boards = session.exec(
+        select(JobBoard).where(JobBoard.company_id == row.id).order_by(col(JobBoard.id))
+    ).all()
     return CompanyOut(
         id=row.id,
         name=row.name,
@@ -164,11 +177,19 @@ def _company_out(row: JobCompany, session: Any) -> CompanyOut:
         status=row.status,
         first_seen=iso_z(row.first_seen),
         last_seen=iso_z(row.last_seen),
+        industry=row.industry,
+        hq=row.hq,
+        headcount=row.headcount,
+        founded_year=row.founded_year,
+        is_public=row.is_public,
+        yc_batch=row.yc_batch,
+        profile_match=row.profile_match,
+        profile_refreshed_at=iso_z(row.profile_refreshed_at),
         boards=[_board_out(b) for b in boards],
     )
 
 
-def _posting_out(row: JobPosting, company_name: str, ats_kind: str) -> PostingOut:
+def _posting_out(row: JobPosting, company_id: int, company_name: str, ats_kind: str) -> PostingOut:
     assert row.id is not None  # row came from a select() on the DB, so it always has a primary key
     return PostingOut(
         id=row.id,
@@ -182,6 +203,7 @@ def _posting_out(row: JobPosting, company_name: str, ats_kind: str) -> PostingOu
         closed_at=iso_z(row.closed_at),
         fit_score=row.fit_score,
         fit_reason=row.fit_reason,
+        company_id=company_id,
         company_name=company_name,
         ats_kind=ats_kind,
         posted_at=iso_z(row.posted_at),
@@ -211,8 +233,9 @@ def _postings_out(session: Any, postings: list[JobPosting]) -> list[PostingOut]:
     for posting in postings:
         board = boards.get(posting.board_id)
         ats_kind = board.ats_kind if board is not None else ""
+        company_id = board.company_id if board is not None else 0
         company_name = companies.get(board.company_id, "") if board is not None else ""
-        out.append(_posting_out(posting, company_name, ats_kind))
+        out.append(_posting_out(posting, company_id, company_name, ats_kind))
     return out
 
 
@@ -373,23 +396,84 @@ def rescan_company(id: int) -> CompanyOut:
         return _company_out(company, session)
 
 
+def _check_override(body: BoardOverrideBody) -> tuple[str, str]:
+    """The (kind, board id) to store, or a 422 when the collector could never poll it."""
+    kind, board_id = body.ats_kind.strip().lower(), body.board_id.strip()
+    if kind not in ats.ADAPTER_KINDS:
+        raise coded(422, "unknown_ats_kind", "Not a job board system this collector reads")
+    if not board_id:
+        raise coded(422, "invalid_board_id", "The board id is empty")
+    if kind == "workday":
+        parts = [part.strip() for part in board_id.split("|")]
+        if len(parts) != 3 or not all(parts) or not re.fullmatch(r"wd\d+", parts[1]):
+            # Anything else would be stored, polled, and read as a board with no jobs.
+            raise coded(422, "invalid_board_id", "A Workday board id has three parts: tenant|wdN|site")
+        board_id = "|".join(parts)
+    return kind, board_id
+
+
+def _store_override(session: Any, row: JobBoard, body: BoardOverrideBody) -> BoardOut:
+    kind, board_id = _check_override(body)
+    holder = session.exec(
+        select(JobBoard).where(JobBoard.ats_kind == kind, JobBoard.board_id == board_id)
+    ).first()
+    if holder is not None and holder.id != row.id:
+        whose = "This company" if holder.company_id == row.company_id else "Another company"
+        raise coded(409, "board_taken", f"{whose} already follows this board")
+    if row.id is not None and (row.ats_kind, row.board_id) != (kind, board_id):
+        # The row now points at a different board: the old one's error and jobs are not its own.
+        # Without this they would stay open under the new system's name until three polls missed them.
+        now = utcnow()
+        row.last_error = None
+        row.last_polled_at = None
+        for posting in session.exec(
+            select(JobPosting).where(JobPosting.board_id == row.id, col(JobPosting.closed_at).is_(None))
+        ):
+            posting.closed_at = now
+            session.add(posting)
+    row.ats_kind, row.board_id = kind, board_id
+    row.resolved_by = "manual"
+    row.confidence = 1.0
+    row.verified_at = utcnow()
+    session.add(row)
+    try:
+        session.commit()
+    except IntegrityError:  # another request took the board between the check and the commit
+        session.rollback()
+        raise coded(409, "board_taken", "Another company already follows this board") from None
+    session.refresh(row)
+    return _board_out(row)
+
+
 @router.put("/jobs/boards/{id}", response_model=BoardOut)
 def override_board(id: int, body: BoardOverrideBody) -> BoardOut:
     """Manual override of a resolved board's ats_kind/board_id, always stamped
-    resolved_by="manual", confidence=1.0 and a fresh verified_at."""
+    resolved_by="manual", confidence=1.0 and a fresh verified_at. `id` is a board's id; to set a
+    company's board without knowing it, use PUT /jobs/companies/{id}/board."""
     with db.get_session() as session:
         row = session.get(JobBoard, id)
         if row is None:
             raise coded(404, "board_not_found", "Board not found")
-        row.ats_kind = body.ats_kind
-        row.board_id = body.board_id
-        row.resolved_by = "manual"
-        row.confidence = 1.0
-        row.verified_at = utcnow()
-        session.add(row)
-        session.commit()
-        session.refresh(row)
-        return _board_out(row)
+        return _store_override(session, row, body)
+
+
+@router.put("/jobs/companies/{id}/board", response_model=BoardOut)
+def set_company_board(id: int, body: BoardOverrideBody) -> BoardOut:
+    """Sets the company's job board by hand: its first board is changed, or one is created when it
+    has none. Stamped resolved_by="manual", confidence=1.0."""
+    with db.get_session() as session:
+        if session.get(JobCompany, id) is None:
+            raise coded(404, "company_not_found", "Company not found")
+        row = session.exec(
+            select(JobBoard).where(JobBoard.company_id == id).order_by(col(JobBoard.id))
+        ).first()
+        if row is None:
+            _check_override(body)  # before a row with placeholder values exists
+            row = JobBoard(
+                company_id=id, ats_kind=body.ats_kind, board_id=body.board_id,
+                resolved_by="manual", confidence=1.0,
+            )
+        return _store_override(session, row, body)
 
 
 @router.get("/jobs/postings", response_model=list[PostingOut])

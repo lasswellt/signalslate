@@ -18,7 +18,7 @@ def test_cpp_csharp_dotnet_nodejs():
 def test_short_names_need_context():
     assert extract_skills("Python, Go, R, and SQL") == ["Go", "Python", "R", "SQL"]
     assert extract_skills("Experience with Go.") == ["Go"]
-    assert extract_skills("Hiring a Go developer") == ["Go", "Hiring"]
+    assert extract_skills("Hiring a Go developer") == ["Go"]
     for text in (
         "Go ahead and apply",
         "You will go, then report",
@@ -52,3 +52,9 @@ def test_extract_skills_is_linear_on_repeated_short_names():
     assert extract_skills("x " * 50_000 + "Python") == []
     # The edge of the look-back window must not read as the start of the text.
     assert extract_skills("you will" + " " * 80 + "Go, then report") == []
+
+
+def test_boilerplate_about_hiring_is_not_a_skill():
+    # Nearly every posting mentions the employer's own hiring or recruiting process.
+    assert extract_skills("Our recruiting team will contact you. We are hiring!") == []
+    assert extract_skills("5 years in talent acquisition") == ["Talent Acquisition"]

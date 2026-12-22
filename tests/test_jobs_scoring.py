@@ -18,7 +18,9 @@ from sqlmodel import Session, SQLModel, create_engine
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from pipeline.clock import utcnow  # noqa: E402
-from pipeline.db import JobBoard, JobCompany, JobPosting, JobSearchMatch, JobsProfile  # noqa: E402
+from pipeline.db import (  # noqa: E402
+    JobBoard, JobCompany, JobPosting, JobSavedSearch, JobSearchMatch, JobsProfile,
+)
 from pipeline.jobs import JobsSettings, scoring  # noqa: E402
 from pipeline.triage import TriageConfigError  # noqa: E402
 
@@ -347,6 +349,54 @@ def test_matched_postings_are_scored_first_under_cap(session, monkeypatch):
     assert [p["title"] for p in sent] == ["matched new", "matched old"]
     assert summary.scored == 2
     assert summary.skipped == 1
+
+
+def _match(session, posting, enabled=True):
+    search = JobSavedSearch(name="Search", enabled=enabled)
+    session.add(search)
+    session.commit()
+    session.add(JobSearchMatch(search_id=search.id, posting_id=posting.id))
+    session.commit()
+
+
+def test_saved_search_match_skips_the_title_prefilter(session, monkeypatch):
+    monkeypatch.setattr(scoring, "jobs_settings", _settings)
+    board = _board(session, _company(session).id)
+    matched, disabled, unmatched = (
+        _posting(session, board.id, external_id=name, title=f"Pastry Chef {name}")
+        for name in ("matched", "disabled", "unmatched")
+    )
+    _match(session, matched)
+    _match(session, disabled, enabled=False)
+
+    client = FakeClient(score_reply([("p001", 72, "ok")]))
+    summary = scoring.score_new(session, _profile(target_roles='["Data Engineer"]'), client=client)
+
+    assert (summary.scored, summary.filtered) == (1, 2)
+    assert (matched.fit_score, matched.fit_reason) == (72, "ok")
+    for posting in (disabled, unmatched):
+        assert (posting.fit_score, posting.fit_reason) == (0, "filtered: no target role match")
+
+
+def test_saved_search_match_still_obeys_exclusions_and_cap(session, monkeypatch):
+    monkeypatch.setattr(scoring, "jobs_settings", lambda: _settings(max_score_per_run=1))
+    board = _board(session, _company(session).id)
+    excluded_board = _board(session, _company(session, name="Evil Corp").id, board_id="evil")
+    postings = [
+        _posting(session, board.id, external_id="1", title="Pastry Chef"),
+        _posting(session, board.id, external_id="2", title="Pastry Chef"),
+    ]
+    excluded = _posting(session, excluded_board.id, title="Pastry Chef")
+    for posting in (*postings, excluded):
+        _match(session, posting)
+
+    client = FakeClient(score_reply([("p001", 72, "ok")]))
+    profile = _profile(target_roles='["Data Engineer"]', target_exclusions='["Evil Corp"]')
+    summary = scoring.score_new(session, profile, client=client)
+
+    assert (summary.scored, summary.skipped, summary.filtered) == (1, 1, 1)
+    assert excluded.fit_reason == "filtered: excluded company"
+    assert sorted(posting.fit_score is None for posting in postings) == [False, True]
 
 
 def test_score_new_unconfigured_client_skips_all(session, monkeypatch):

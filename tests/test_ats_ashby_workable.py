@@ -85,7 +85,7 @@ def test_ashby_match_url_no_match_returns_none():
 def test_ashby_probe_returns_board_info_on_valid_board(monkeypatch, sleeps):
     route(monkeypatch, sequence(FakeResponse(json_data={"jobs": [], "name": "Acme Inc"})))
     info = ashby.adapter.probe("acme")
-    assert info == ats.BoardInfo(board_id="acme", company_name="Acme Inc", confidence=1.0)
+    assert info == ats.BoardInfo(board_id="acme", company_name="Acme Inc", confidence=1.0, open_jobs=0)
 
 
 def test_ashby_probe_returns_none_on_404(monkeypatch, sleeps):
@@ -249,7 +249,7 @@ def test_workable_match_url_no_match_returns_none():
 def test_workable_probe_returns_board_info_on_valid_board(monkeypatch, sleeps):
     route(monkeypatch, sequence(FakeResponse(json_data={"name": "Acme Inc", "jobs": []})))
     info = workable.adapter.probe("acme")
-    assert info == ats.BoardInfo(board_id="acme", company_name="Acme Inc", confidence=1.0)
+    assert info == ats.BoardInfo(board_id="acme", company_name="Acme Inc", confidence=1.0, open_jobs=0)
 
 
 def test_workable_probe_returns_none_on_404(monkeypatch, sleeps):

@@ -220,7 +220,7 @@
   {"name": "Strategic Planning", "aliases": [], "category": "leadership"},
   {"name": "Roadmapping", "aliases": ["Roadmap Planning", "Product Roadmap"], "category": "leadership"},
   {"name": "Cross-functional Collaboration", "aliases": ["Cross-functional Teams", "Cross-functional Leadership"], "category": "leadership"},
-  {"name": "Hiring", "aliases": ["Recruiting", "Talent Acquisition"], "category": "leadership"},
+  {"name": "Talent Acquisition", "aliases": ["Technical Recruiting", "Full-cycle Recruiting", "Full Cycle Recruiting"], "category": "leadership"},
   {"name": "Performance Management", "aliases": [], "category": "leadership"},
   {"name": "Decision Making", "aliases": ["Decision-Making"], "category": "leadership"},
   {"name": "Conflict Resolution", "aliases": [], "category": "leadership"},

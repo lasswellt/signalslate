@@ -3,6 +3,7 @@ import { flushPromises } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import JobCompaniesPanel from '~/components/JobCompaniesPanel.vue'
+import JobCompanyProfileDialog from '~/components/JobCompanyProfileDialog.vue'
 import type { BoardOut, CompanyOut } from '~/composables/useJobsApi'
 
 function apiFailure(status: number, detail: unknown): Error {
@@ -32,6 +33,14 @@ function company(overrides: Partial<CompanyOut> = {}): CompanyOut {
     status: 'active',
     first_seen: new Date().toISOString(),
     last_seen: new Date().toISOString(),
+    industry: null,
+    hq: null,
+    headcount: null,
+    founded_year: null,
+    is_public: null,
+    yc_batch: null,
+    profile_match: null,
+    profile_refreshed_at: null,
     boards: [board()],
     ...overrides,
   }
@@ -91,11 +100,14 @@ function stubApi() {
         if (result instanceof Error) throw result
         return result
       }
-      const overrideMatch = /^\/api\/jobs\/boards\/(\d+)$/.exec(path)
+      const overrideMatch = /^\/api\/jobs\/companies\/(\d+)\/board$/.exec(path)
       if (method === 'PUT' && overrideMatch) {
         const result = overrideResult()
         if (result instanceof Error) throw result
         return result
+      }
+      if (method === 'GET' && path === '/api/jobs/companies/1/profile') {
+        throw apiFailure(404, { message: 'no profile' })
       }
       throw new Error(`unexpected ${method} ${path}`)
     },
@@ -177,6 +189,42 @@ describe('rendering', () => {
     listCompaniesResult = () => [company({ boards: [board({ last_error: 'timeout resolving board' })] })]
     await mountPanel()
     expect($('jobs-company-last-error-1')?.textContent).toContain('timeout resolving board')
+  })
+})
+
+describe('company profile', () => {
+  it('shows industry, formatted employees, HQ and the name match marker', async () => {
+    listCompaniesResult = () => [
+      company({ industry: 'Software', headcount: 12500, hq: 'Austin, TX', profile_match: 'name' }),
+    ]
+    await mountPanel()
+    const text = $('jobs-company-1')?.textContent
+    expect(text).toContain('Software')
+    expect(text).toContain(new Intl.NumberFormat(undefined).format(12500))
+    expect(text).toContain('Austin, TX')
+    expect($('company-name-match-1')?.textContent).toContain('name match')
+  })
+
+  it('renders an em dash for unknown industry, employees and HQ', async () => {
+    await mountPanel()
+    const cells = [...$('jobs-company-1')!.querySelectorAll('td')].slice(1, 4)
+    expect(cells.map((cell) => cell.textContent?.trim())).toEqual(['—', '—', '—'])
+    expect($('company-name-match-1')).toBeNull()
+  })
+
+  it('opens the profile dialog for the company and reloads the list on change', async () => {
+    const wrapper = await mountPanel()
+    await click('company-profile-1')
+
+    const dialog = wrapper.findComponent(JobCompanyProfileDialog)
+    expect(dialog.props('modelValue')).toBe(true)
+    expect(dialog.props('companyId')).toBe(1)
+
+    const listCalls = () => calls.filter((call) => call.method === 'GET' && call.path === '/api/jobs/companies').length
+    const before = listCalls()
+    dialog.vm.$emit('changed')
+    await flushPromises()
+    expect(listCalls()).toBe(before + 1)
   })
 })
 
@@ -269,6 +317,15 @@ describe('seed imports', () => {
 })
 
 describe('board override', () => {
+  it('addresses the override to the company, whatever its board id is', async () => {
+    listCompaniesResult = () => [company({ id: 7, boards: [board({ id: 3 })] })]
+    await mountPanel()
+    await click('override-7')
+    await setInput('jobs-board-override-board-id', 'manual-slug')
+    await click('jobs-board-override-save')
+    expect(calls.filter((call) => call.method === 'PUT').map((call) => call.path)).toEqual(['/api/jobs/companies/7/board'])
+  })
+
   it('sends {ats_kind, board_id} to overrideBoard', async () => {
     await mountPanel()
     await click('override-1')
@@ -284,7 +341,7 @@ describe('board override', () => {
 
     await click('jobs-board-override-save')
 
-    const overrideCalls = calls.filter((call) => call.method === 'PUT' && call.path === '/api/jobs/boards/1')
+    const overrideCalls = calls.filter((call) => call.method === 'PUT' && call.path === '/api/jobs/companies/1/board')
     expect(overrideCalls).toHaveLength(1)
     expect(overrideCalls[0]?.body).toEqual({ ats_kind: 'lever', board_id: 'manual-slug' })
   })

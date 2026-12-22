@@ -22,6 +22,14 @@ export interface CompanyOut {
   status: string
   first_seen: string
   last_seen: string
+  industry: string | null
+  hq: string | null
+  headcount: number | null
+  founded_year: number | null
+  is_public: boolean | null
+  yc_batch: string | null
+  profile_match: string | null
+  profile_refreshed_at: string | null
   boards: BoardOut[]
 }
 
@@ -61,6 +69,8 @@ export interface PostingOut {
   closed_at: string | null
   fit_score: number | null
   fit_reason: string | null
+  // 0 when the posting's board row is missing, so there is no company to open.
+  company_id: number
   company_name: string
   ats_kind: string
   posted_at: string | null
@@ -292,8 +302,9 @@ export function useJobsApi() {
     importCompaniesHn: () => request<JobImportOut>(url('/jobs/companies/import-hn'), { method: 'POST' }),
     importCompaniesInbox: () => request<JobImportOut>(url('/jobs/companies/import-inbox'), { method: 'POST' }),
     rescanCompany: (id: number) => request<CompanyOut>(url(`/jobs/companies/${seg(id)}/rescan`), { method: 'POST' }),
-    overrideBoard: (id: number, payload: BoardOverrideBody) =>
-      request<BoardOut>(url(`/jobs/boards/${seg(id)}`), { method: 'PUT', body: payload }),
+    // Takes the company's id, not a board's: the API changes the company's first board or creates one.
+    overrideBoard: (companyId: number, payload: BoardOverrideBody) =>
+      request<BoardOut>(url(`/jobs/companies/${seg(companyId)}/board`), { method: 'PUT', body: payload }),
     // GET /api/jobs/postings
     listPostings: (options: JobPostingPageOptions = {}) =>
       request<PostingOut[]>(url('/jobs/postings'), {

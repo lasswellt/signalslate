@@ -34,6 +34,7 @@ Design decisions:
   a guessed URL, via the private _fingerprint() both public functions share — fingerprint_html()
   is the SCOPE_FILES-mandated public entrypoint over the same logic.
 """
+import logging
 import re
 from dataclasses import dataclass
 from typing import Optional
@@ -47,6 +48,8 @@ from pipeline.jobs.ats import get_adapter, match_any_url
 
 _HTTP_TIMEOUT = 10
 _USER_AGENT = "SignalSlate JobsCollector/1.0 (+https://github.com/lasswellt/signalslate)"
+
+_log = logging.getLogger(__name__)
 
 # The only ATS kinds whose probe() accepts a bare guessed slug (research doc "Resolution steps").
 # workday needs tenant|wdN|site, bamboohr/recruitee/personio need more than a slug, jsonld has no
@@ -100,9 +103,10 @@ def probe_slugs(company: JobCompany) -> Optional[ResolveResult]:
         company: The company to guess slugs for (uses its name and, if set, domain).
 
     Returns:
-        A ResolveResult(resolved_by="slug_probe") for the first accepted hit — confidence 0.9 when
-        the adapter's own returned company_name loosely matches company.name, 0.7 when the adapter
-        returns no company_name to check at all — or None once every candidate/kind combination
+        A ResolveResult(resolved_by="slug_probe") for the first slug with a hit. Every kind is
+        tried for that slug and the hit with the most open jobs wins (then one that names the
+        company, then kind order). Confidence is 0.9 when the adapter's returned company_name
+        loosely matches company.name, 0.7 when it returned no company_name to check — or None once every candidate/kind combination
         (capped at _MAX_SLUG_PROBES) has been tried without an accepted hit. A hit whose returned
         company_name does NOT loosely match company.name is rejected (not returned, not counted as
         a miss that stops the search) as a likely false positive.
@@ -111,11 +115,15 @@ def probe_slugs(company: JobCompany) -> Optional[ResolveResult]:
     if not candidates:
         return None
 
+    # The same slug can exist on several systems, and only one of them is the company's: the
+    # others are empty, test or a stranger's boards. Every system is asked before choosing, and
+    # the board with the most open jobs wins; a board that names the company breaks a tie.
     attempts = 0
     for slug in candidates:
-        for kind in _SLUG_PROBE_KINDS:
+        hits: list[tuple[int, bool, int, ResolveResult]] = []
+        for order, kind in enumerate(_SLUG_PROBE_KINDS):
             if attempts >= _MAX_SLUG_PROBES:
-                return None
+                break
             attempts += 1
             adapter = get_adapter(kind)
             try:
@@ -124,20 +132,27 @@ def probe_slugs(company: JobCompany) -> Optional[ResolveResult]:
                 # Transient network/5xx flake (fetch_json "unavailable") — not a verdict on this
                 # slug/kind guess, so keep trying the rest rather than aborting the whole ladder.
                 continue
+            except Exception as exc:  # an odd payload from one system must not lose another's hit
+                _log.warning("slug probe: %s failed: %s", kind, type(exc).__name__)
+                continue
             if info is None:
                 continue
-            if info.company_name:
-                if not _names_loosely_match(info.company_name, company.name):
-                    continue
-                confidence = _SLUG_PROBE_CONFIDENCE_NAME_CONFIRMED
-            else:
-                confidence = _SLUG_PROBE_CONFIDENCE_UNCONFIRMED
-            return ResolveResult(
-                ats_kind=kind,
-                board_id=info.board_id,
-                resolved_by="slug_probe",
-                confidence=confidence,
+            named = isinstance(info.company_name, str) and bool(info.company_name.strip())
+            if named and not _names_loosely_match(info.company_name, company.name):
+                continue
+            confidence = (
+                _SLUG_PROBE_CONFIDENCE_NAME_CONFIRMED if named else _SLUG_PROBE_CONFIDENCE_UNCONFIRMED
             )
+            result = ResolveResult(
+                ats_kind=kind, board_id=info.board_id, resolved_by="slug_probe", confidence=confidence
+            )
+            # An unknown count ranks with a single job: above an empty board, below a busy one.
+            jobs = 1 if info.open_jobs is None else info.open_jobs
+            hits.append((jobs, named, -order, result))
+        if hits:
+            return max(hits, key=lambda hit: hit[:3])[3]
+        if attempts >= _MAX_SLUG_PROBES:
+            return None
     return None
 
 

@@ -23,6 +23,7 @@ function posting(overrides: Partial<PostingOut> = {}): PostingOut {
     closed_at: null,
     fit_score: 60,
     fit_reason: 'Decent match.',
+    company_id: 3,
     company_name: 'Acme Corp',
     ats_kind: 'greenhouse',
     posted_at: null,

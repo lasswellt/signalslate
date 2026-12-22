@@ -8,6 +8,8 @@ Design decisions:
   once instead of staying empty until the next daily run.
 - Match and unseen counts skip closed postings, the same as the results page: search_store keeps
   their match rows so a reopened posting does not come back as new.
+- A preview runs while the owner edits, so it evaluates only the newest postings, up to a fixed
+  number, and says when it left some out.
 - A catalog import runs on a single worker thread: two at once would collide on the catalog's
   unique key, and the request stops waiting after a fixed time while the import carries on.
   A request arriving while one runs waits on that run instead of queueing another.
@@ -52,6 +54,7 @@ from pipeline.jobs.skills import _SKILLS_PATH
 _log = logging.getLogger(__name__)
 
 _PREVIEW_SIZE = 25
+_PREVIEW_MAX_EVALUATED = 5000
 _IMPORT_TIMEOUT_SECONDS = 60
 _import_executor = concurrent.futures.ThreadPoolExecutor(
     max_workers=1, thread_name_prefix="jobs-catalog"
@@ -141,7 +144,8 @@ class MarkSeenOut(BaseModel):
 
 class PreviewOut(BaseModel):
     items: list[SearchResultOut]  # newest first; first_matched_at and seen_at are always null
-    total: int
+    total: int  # matches among the evaluated postings
+    capped: bool = False  # older open postings were not evaluated, so total may be too low
 
 
 class PlaceOut(BaseModel):
@@ -279,9 +283,23 @@ def create_search(body: SavedSearchBody) -> SavedSearchOut:
 @router.post("/jobs/searches/preview", response_model=PreviewOut)
 def preview_search(filters: JobSearchFilters) -> PreviewOut:
     now = utcnow()
+    # Ids first, so sorting every open posting does not drag the descriptions along.
+    newest_ids = (
+        select(JobPosting.id)
+        .join(JobBoard, col(JobBoard.id) == JobPosting.board_id)
+        .join(JobCompany, col(JobCompany.id) == JobBoard.company_id)
+        # Same visibility rule as _open_postings, so hidden postings take up no room under the cap.
+        .where(col(JobPosting.closed_at).is_(None), JobCompany.status != "muted")
+        .order_by(
+            func.coalesce(JobPosting.posted_at, JobPosting.first_seen).desc(),
+            col(JobPosting.id).desc(),
+        )
+        .limit(_PREVIEW_MAX_EVALUATED + 1)  # one extra shows whether any were left out
+    )
     with db.get_session() as session:
+        posting_ids = list(session.exec(newest_ids))
         matched = []
-        for row in _open_postings(session):
+        for row in _open_postings(session, posting_ids[:_PREVIEW_MAX_EVALUATED]):
             try:
                 if posting_matches(_view(*row), filters, now)[0]:
                     matched.append(row)
@@ -290,7 +308,9 @@ def preview_search(filters: JobSearchFilters) -> PreviewOut:
         # The results page's default order, so the sample is what saving would show first.
         matched.sort(key=lambda row: (row[0].posted_at or row[0].first_seen, row[0].id), reverse=True)
         return PreviewOut(
-            items=[_result_out(None, *row) for row in matched[:_PREVIEW_SIZE]], total=len(matched)
+            items=[_result_out(None, *row) for row in matched[:_PREVIEW_SIZE]],
+            total=len(matched),
+            capped=len(posting_ids) > _PREVIEW_MAX_EVALUATED,
         )
 
 
@@ -350,6 +370,8 @@ def import_board_catalog() -> CatalogImportOut:
         raise coded(
             504, "catalog_import_timeout", "Import is still running; check the catalog later"
         )
+    if summary.skipped_reason:
+        raise coded(409, "catalog_import_running", "The daily run is importing the catalog now; try again shortly")
     return CatalogImportOut.model_validate(summary, from_attributes=True)
 
 

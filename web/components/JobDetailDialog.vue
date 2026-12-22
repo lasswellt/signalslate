@@ -21,6 +21,20 @@
         </div>
 
         <div class="q-gutter-xs q-mb-md" data-testid="job-details">
+          <div>
+            Company:
+            <q-btn
+              v-if="posting.company_id > 0"
+              flat
+              dense
+              no-caps
+              color="primary"
+              :label="posting.company_name || '—'"
+              data-testid="posting-company"
+              @click="profileOpen = true"
+            />
+            <span v-else>{{ posting.company_name || '—' }}</span>
+          </div>
           <div>Job board: {{ humanize(posting.ats_kind) }}</div>
           <div>Compensation: {{ payText }}</div>
           <div>Seniority: {{ humanize(posting.seniority) }}</div>
@@ -53,6 +67,11 @@
         <q-banner v-if="submitError" dense class="bg-negative text-white" data-testid="job-start-application-error">
           {{ submitError }}
         </q-banner>
+
+        <JobCompanyProfileDialog
+          v-model="profileOpen"
+          :company-id="posting.company_id > 0 ? posting.company_id : null"
+        />
       </template>
     </div>
 
@@ -86,6 +105,7 @@
 <script setup lang="ts">
 import { useJobsApi } from '~/composables/useJobsApi'
 import type { ApplicationOut, PostingOut } from '~/composables/useJobsApi'
+import JobCompanyProfileDialog from '~/components/JobCompanyProfileDialog.vue'
 import DialogShell from '~/components/ui/DialogShell.vue'
 import StatusChip from '~/components/ui/StatusChip.vue'
 
@@ -101,6 +121,12 @@ const emit = defineEmits<{
 }>()
 
 const api = useJobsApi()
+
+const profileOpen = ref(false)
+// Another posting, or a closed detail dialog, must not leave a profile open over it.
+watch([() => props.open, () => props.posting?.id], () => {
+  profileOpen.value = false
+})
 
 const submitting = ref(false)
 const submitError = ref<string | null>(null)

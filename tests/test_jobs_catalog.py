@@ -2,6 +2,7 @@
 Tests for pipeline.jobs.catalog.import_catalog(). The database is conftest's per-test SQLite file;
 the download is an injected fetch_fn serving canned CSV text.
 """
+import threading
 from datetime import timedelta
 
 import pytest
@@ -130,3 +131,53 @@ def test_slug_that_is_a_url_is_skipped_and_counted(session):
 
     assert (summary.added, summary.skipped) == (1, 1)
     assert set(_rows(session)) == {("lever", "globex")}
+
+
+def test_second_import_is_skipped_while_one_runs(session):
+    downloading, release = threading.Event(), threading.Event()
+    serve = _fetch(lever=["Globex,globex,https://jobs.lever.co/globex"])
+    summaries, second_fetches = {}, []
+
+    def blocking_fetch(url):
+        downloading.set()
+        assert release.wait(10)
+        return serve(url)
+
+    def second_fetch(url):
+        second_fetches.append(url)
+        return serve(url)
+
+    def run(name, fetch):
+        with db.get_session() as own_session:
+            summaries[name] = import_catalog(own_session, kinds=["lever"], fetch_fn=fetch)
+
+    first = threading.Thread(target=run, args=("first", blocking_fetch))
+    second = threading.Thread(target=run, args=("second", second_fetch))
+    first.start()
+    try:
+        assert downloading.wait(10)
+        second.start()
+        second.join(10)
+        assert not second.is_alive()  # it returns at once rather than waiting its turn
+    finally:
+        release.set()
+        first.join(10)
+
+    assert second_fetches == []
+    assert (summaries["second"].added, summaries["second"].updated) == (0, 0)
+    assert summaries["second"].skipped_reason
+    assert (summaries["first"].added, summaries["first"].skipped_reason) == (1, None)
+    assert set(_rows(session)) == {("lever", "globex")}
+
+
+def test_failed_import_does_not_block_the_next(session):
+    def broken_fetch(url):
+        raise RuntimeError("boom")
+
+    with pytest.raises(RuntimeError):
+        import_catalog(session, kinds=["lever"], fetch_fn=broken_fetch)
+    summary = import_catalog(
+        session, kinds=["lever"], fetch_fn=_fetch(lever=["Globex,globex,https://jobs.lever.co/globex"])
+    )
+
+    assert (summary.added, summary.skipped_reason) == (1, None)

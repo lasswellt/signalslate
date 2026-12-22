@@ -527,11 +527,12 @@ and surface high-fit postings, closures and application updates in the morning d
 
 Saved searches, company sources, targeting and your profile/answer bank are configured in the web
 UI, not in `.env`; `.env` holds the refresh schedule, the score threshold, the closing and retry
-rules, the [sweep settings](#sweep-budget-and-settings) and the two Anthropic API spend caps below.
+rules, the [sweep settings](#sweep-budget-and-settings), the
+[company profile settings](#company-profile-settings) and the two Anthropic API spend caps below.
 
 The daily job (`JOBS_REFRESH_CRON`) runs in this order: resolve companies, poll boards (muted
 companies are skipped), import the board catalog if it is empty or more than 7 days old, sweep the
-catalog, score, then re-run every enabled search.
+catalog, score, refresh [company profiles](#company-profiles), then re-run every enabled search.
 
 ### Saved searches
 
@@ -557,10 +558,16 @@ alternatives.
 | Keep postings with no usable salary (default on) | `include_unknown_salary` |
 | Posted within N days | `posted_within_days` |
 | Excluded companies | `companies_none` |
-| Countries (ISO alpha-2), API only | `countries` |
-| Employment types, API only | `employment_types` |
-| ATS platforms, API only | `ats_kinds` |
-| Minimum fit score (0-100), API only | `min_fit_score` |
+| Countries (ISO alpha-2) | `countries` |
+| Employment types | `employment_types` |
+| ATS platforms | `ats_kinds` |
+| Minimum fit score (0-100) | `min_fit_score` |
+| Company industry, any of | `industries_any` |
+| Company employees, minimum and maximum | `headcount_min`, `headcount_max` |
+| Publicly listed or not | `company_public` |
+| YC companies only | `yc_only` |
+| Company founded in or after a year | `founded_after` |
+| Keep companies with unknown details (default on) | `include_unknown_company` |
 
 A quoted term must appear as a phrase; otherwise all of its words must appear somewhere. A posting
 that does not state its seniority or employment type is not excluded by those filters. There is no
@@ -587,6 +594,73 @@ match stores no company or postings. With no enabled search, nothing is swept. A
 | `JOBS_CATALOG_KINDS` | `greenhouse,lever,ashby` | Platforms the catalog import covers |
 | `JOBS_RESOLVE_RETRY_DAYS` | `7` | Days before retrying a company whose board could not be found (minimum 1) |
 
+### Company profiles
+
+Open a profile from a company's row on `/jobs/companies` or from the company name in a posting's
+detail. Each sourced value shows where it came from, and when sources disagree the other reported
+values stay visible. The companies list also shows industry, employees and HQ.
+
+| Source | What is collected |
+|---|---|
+| Wikidata | Description, industry, headquarters, country, founding year, website, employee count with its date, stock exchange and ticker |
+| YC directory, via [yc-oss](https://github.com/yc-oss/api) | Batch, team size (active and public companies only), stage, status, one-line description, industry, tags, location, website |
+| Your stored postings | Open jobs, weekly trend, remote policy, pay range, top skills, locations, departments, share of postings older than 90 days |
+| Hacker News | Stories with at least 5 points that link to the company's own site (the newest 20 are kept) |
+
+Posting stats are recomputed on every daily run for every company that is not muted, without any
+network request. The pay range covers open postings in the most common currency: the lowest and highest salary,
+or the 10th to 90th percentile once ten or more postings state one, so a single mis-parsed
+posting does not set the range. Remote policy needs at least 3 postings that state a workplace type, and they must not be
+outnumbered by postings that state none; the share of
+old postings needs at least 5 open postings, and the trend compares with a weekly count at least 3
+weeks older.
+
+Online lookups cover active companies only, a limited number per run: companies you follow from
+anywhere but the catalog go first, longest unrefreshed first. A company whose refresh fails is
+retried the next day, and a failed request does not erase what is stored. **Refresh** in the profile
+looks one company up immediately.
+
+#### How matching works
+
+- **Wikidata**: by official website first. If no entity claims the site, or the company has no known
+  website, by exact name (ignoring suffixes such as Inc) with a description that reads as a
+  business, and only if exactly one search result qualifies. When the website is known, a name match
+  is kept only if the entity lists that site.
+- A name match is marked "name match" in the companies list, and its profile says "Matched by name
+  only". Correct it with **Not this company**, or enter the right Wikidata id and use **Set match**.
+  After **Not this company**, Wikidata is not looked up again until you set an id.
+- **YC directory**: by website only, never by name, so there is YC data only for companies whose
+  website is known (or whose hand-set Wikidata entity states one). Rows whose website is a page on a
+  shared site (Facebook, Crunchbase and similar) are ignored.
+- **Hacker News**: by the company's website only.
+- Companies promoted from the board catalog have no website, so they get name-only Wikidata matching
+  and no news.
+
+#### What is not available
+
+Funding, ratings, layoffs, H-1B data and SEC filings: none is collected. A stock listing that has no
+end date on Wikidata still shows as listed after a delisting.
+
+#### Company filters in saved searches
+
+"Unknown" means the profile has no value for that attribute. With `include_unknown_company` on (the
+default), an unknown industry, employee count, founding year or listing status does not exclude a
+posting; with it off, it does. Two filters ignore the switch: "not public" excludes only companies
+known to be listed, and `yc_only` requires a known YC batch. Industry matches part of any source's
+industry name, ignoring case. `founded_after` includes the year given.
+
+During the catalog sweep, a board that is not yet a company has no company details. `yc_only` never
+follows a new board; other company filters follow one only as far as "unknown" passes them.
+
+#### Company profile settings
+
+| `.env` key | Default | Meaning |
+|---|---|---|
+| `JOBS_PROFILE_COMPANIES_PER_RUN` | `40` | Most companies looked up online per run; `0` makes no lookups |
+| `JOBS_PROFILE_REFRESH_DAYS` | `7` | Days before a profile is looked up again (minimum 1) |
+| `JOBS_PROFILE_DELAY_SECONDS` | `1.0` | Pause between companies |
+| `JOBS_PROFILE_SOURCES` | `wikidata,yc,hn` | Public sources to use, comma-separated |
+
 ### Postings API
 
 `GET /api/jobs/postings` returns one page (`limit`, default 100, maximum 500; `offset`) sorted in
@@ -598,7 +672,8 @@ description.
 
 - Aggregator and job-board sources (TheirStack, Adzuna, USAJOBS, SerpApi, remote boards, and
   postings taken from alert emails). Coverage is followed companies plus the board catalog.
-- Company profiles and company-attribute filters, ghost-job flags and H-1B data.
+- Per-posting ghost-job flags (a company profile only shows the share of postings older than 90
+  days), H-1B data, funding, ratings, SEC filings and layoffs.
 
 ### Data attribution
 
@@ -606,6 +681,10 @@ description.
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); shipped trimmed in
   `pipeline/jobs/data/`.
 - Board lists: [kalil0321/ats-scrapers](https://github.com/kalil0321/ats-scrapers).
+- Company facts: [Wikidata](https://www.wikidata.org/), licensed
+  [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+- YC directory: [yc-oss](https://github.com/yc-oss/api).
+- News: [HN Algolia API](https://hn.algolia.com/api).
 
 ### No LinkedIn or Indeed scraping
 
@@ -629,7 +708,10 @@ Claude calls use `ANTHROPIC_API_KEY` from `.env` (the model id is `SIGNALSLATE_M
 Two settings cap the only two places a run can spend on the Anthropic API: `JOBS_MAX_LLM_RESOLVES_PER_RUN`
 caps how many companies per run may escalate to the resolver ladder's Claude web-research step, and
 `JOBS_MAX_SCORE_PER_RUN` caps how many postings per run Claude scores for fit. Postings that don't
-match your profile's targeting are filtered out before ever reaching the model, at no cost.
+match your profile's targeting are filtered out before ever reaching the model, at no cost. One
+exception: a posting that already matches an enabled saved search skips the target-role check and
+is scored, counting toward the cap. A saved search with a minimum fit score cannot match a posting
+before it is scored, so it gives no such exemption.
 
 ### Apply assist
 

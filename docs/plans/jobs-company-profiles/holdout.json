@@ -1,0 +1,58 @@
+{
+  "$schema": "blitz-holdout/1.0",
+  "checks": [
+    {
+      "cmd": "venv/bin/python /tmp/claude-1000/s/141254252145/scratchpad/critic3/ho_outage.py",
+      "timeout": 120
+    },
+    {
+      "cmd": "venv/bin/python /tmp/claude-1000/s/141254252145/scratchpad/critic3/ho_entity_change.py",
+      "timeout": 120
+    },
+    {
+      "cmd": "venv/bin/python /tmp/claude-1000/s/141254252145/scratchpad/critic3/ho_ended_listings.py",
+      "timeout": 120
+    },
+    {
+      "cmd": "venv/bin/python /tmp/claude-1000/s/141254252145/scratchpad/critic3/ho_filters.py",
+      "timeout": 120
+    },
+    {
+      "cmd": "venv/bin/python /tmp/claude-1000/s/141254252145/scratchpad/critic3/ho_headcount.py",
+      "timeout": 120
+    },
+    {
+      "cmd": "venv/bin/python /tmp/claude-1000/s/141254252145/scratchpad/critic3/ho_company_host.py",
+      "timeout": 60
+    }
+  ],
+  "plan": "jobs-company-profiles",
+  "updated": "2026-12-22T21:04:51Z",
+  "locks": {
+    "tests/test_jobs_company_tables.py": "a4d99b5c78adc844cd32b81f238ddd9332a2eca697cdfe1819bf2fe2f5cbdeed",
+    "tests/test_job_tables.py": "f134c76bf9f87185bb7665922f16309725e9b5fc6bde6188b4680c74fdc0cc67",
+    "tests/test_jobs_v2_tables.py": "7a9abffb41c8653bfeee9b8f72ac7cfeb1f93df575311c5b191a3c58b98a98a9",
+    "tests/test_jobs_base.py": "65c01741ceb5907d1d9bc5daf6c87a5f7c32dc65d8ad48a332b079cfdc988b1f",
+    "tests/test_jobs_company_facts.py": "c155cac46a0165b6ae7162721a3cb2d9904f88bb5694603d9b0652389e09c097",
+    "tests/test_jobs_company_wikidata.py": "aee6d31f333b9fec6e4c13f75f7c4692f6cca6757964325d3a8a6e59bb98648c",
+    "tests/fixtures/jobs_company/wikidata_entity.json": "49dbfadb085cca2b1bdca5740e7b2eee7f97092c6600c6c470e6e00f971ccd70",
+    "tests/test_jobs_company_yc.py": "6d4b327b309857da5b9dfb7d6d5a5135f27109e95c1606ab586057f5cbb4567c",
+    "tests/test_jobs_company_derived.py": "003134d1fc4db8a0172d491042118a9cd44719642ac02d4dee559edd8b07a64b",
+    "tests/test_jobs_company_news.py": "ebf2cc1c4123aadc77602e75ffde118b40fd3366218a664df6d7c70c2c50a72c",
+    "tests/test_jobs_company_refresh.py": "13d1632a6d21f9de3313997d3f12cf63ac1599ee1a23ace55889a25fd43b8227",
+    "tests/test_scheduler_jobs.py": "8be5e0b43527676a085b5a1982eacb1d9435d0c89cd8f3b85735b60582d4dba8",
+    "tests/test_jobs_company_filters.py": "32b3baeb27dfc182ae2001f365dbffbf847f763127d5df024cedca33d6985298",
+    "tests/test_jobs_search.py": "201726438e5b35eff6bc3fe49f4e8ded594447400e20c9f5c57f34c2780737a1",
+    "tests/test_jobs_search_store.py": "905872c71d926c5ee6a3a3fa648210303fdd9d0822075cca8f8631d8044205b7",
+    "tests/test_api_job_search.py": "f5e93766cc31f466725b5b5b5a4a1fd626908df9218ab9f1eb44af0f48a915a8",
+    "tests/test_check_fixes_api.py": "99d99130d2005e102a6dab9599f8f7447fcad1770db47c8dc2adfe077fde97d4",
+    "tests/test_api_job_companies.py": "c3d7daefcb23018cc4e6fe0b0a35adcc27a04c67d48447c529dfce2f9307aea7",
+    "tests/test_api_jobs.py": "59a3374583cdd6dc42cd69244a345d1d36cd1243c0cd06030bd028243c3d8638",
+    "tests/test_api_jobs_sort.py": "4e685b99838a23fe01d593e234a88e1f601b305954eaf5c22751be6e2501952c",
+    "web/tests/JobCompanyProfileDialog.test.ts": "07a5456d9cae549d8089398cbf7366371e9934cb208c5aa9c0f60849ade9c6e0",
+    "web/tests/JobCompaniesPanel.test.ts": "cad21526c2c13e380690584b241b87a47b38065536077c1a4f0c45d90fd43bb9",
+    "web/tests/JobDetailDialog.test.ts": "5ca35af1a9b80458f9d5b5accc958ae5921d17743fe7a3f7e5d2f427ea705947",
+    "web/tests/JobSearchFilterForm.test.ts": "261e7c7c3c65b0f3e8a11ac078489b1332f8d10e3affcb30e1af80a3bde6aef2",
+    "tests/test_jobs_company_e2e.py": "013e7b7b0b0d71e67624b6711ed40a31939410beef5be03398eb6ca2a9d47c17"
+  }
+}

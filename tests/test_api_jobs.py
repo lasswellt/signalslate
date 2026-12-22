@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlmodel import SQLModel, create_engine
+from sqlmodel import SQLModel, create_engine, select
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -547,3 +547,91 @@ def test_rescan_uses_poll_board(client, monkeypatch):
     assert resp.status_code == 200
     assert resp.json()["boards"] == []
     assert polled == [board.id]
+
+
+# --- PUT /jobs/companies/{id}/board --------------------------------------------------------------
+
+
+def _boards() -> dict[int, tuple[int, str, str]]:
+    with db.get_session() as session:
+        return {b.id: (b.company_id, b.ats_kind, b.board_id) for b in session.exec(select(JobBoard))}
+
+
+def test_company_board_override_changes_that_company_only(client):
+    first = _insert_company(name="Alpha", domain="alpha.com")
+    second = _insert_company(name="Beta", domain="beta.com")
+    third = _insert_company(name="Gamma", domain="gamma.com")
+    beta_board = _insert_board(second.id, board_id="beta")
+    gamma_board = _insert_board(third.id, board_id="gamma")
+    assert beta_board.id != second.id  # the ids differ, as they do once any company has no board
+
+    resp = client.put(f"/api/jobs/companies/{second.id}/board", json={"ats_kind": "lever", "board_id": "beta-new"})
+
+    assert resp.status_code == 200, resp.text
+    assert _boards() == {
+        beta_board.id: (second.id, "lever", "beta-new"),
+        gamma_board.id: (third.id, "greenhouse", "gamma"),
+    }
+    assert first.id not in {company_id for company_id, _, _ in _boards().values()}
+
+
+def test_company_board_override_creates_a_board_when_there_is_none(client):
+    company = _insert_company()
+
+    resp = client.put(f"/api/jobs/companies/{company.id}/board", json={"ats_kind": "ashby", "board_id": "acme"})
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["resolved_by"] == "manual"
+    assert list(_boards().values()) == [(company.id, "ashby", "acme")]
+
+
+def test_company_board_override_rejects_what_cannot_be_polled(client):
+    company = _insert_company()
+    other = _insert_company(name="Other", domain="other.com")
+    _insert_board(other.id, ats_kind="lever", board_id="taken")
+    url = f"/api/jobs/companies/{company.id}/board"
+
+    assert client.put(url, json={"ats_kind": "nonsense", "board_id": "acme"}).status_code == 422
+    assert client.put(url, json={"ats_kind": "workday", "board_id": "acme"}).status_code == 422
+    assert client.put(url, json={"ats_kind": "workday", "board_id": "acme|wd5|External"}).status_code == 200
+    assert client.put(url, json={"ats_kind": "lever", "board_id": "taken"}).status_code == 409
+    assert client.put("/api/jobs/companies/999/board", json={"ats_kind": "lever", "board_id": "x"}).status_code == 404
+
+
+def test_workday_board_id_needs_exactly_three_well_formed_parts(client):
+    company = _insert_company()
+    url = f"/api/jobs/companies/{company.id}/board"
+
+    for bad in ("acme|wd5|External|extra", "acme|5|External", "acme||External"):
+        assert client.put(url, json={"ats_kind": "workday", "board_id": bad}).status_code == 422, bad
+    resp = client.put(url, json={"ats_kind": "workday", "board_id": "acme |wd5| External"})
+    assert resp.json()["board_id"] == "acme|wd5|External"
+
+
+def test_override_to_the_companys_own_second_board_says_so(client):
+    company = _insert_company()
+    _insert_board(company.id, board_id="one")
+    _insert_board(company.id, ats_kind="lever", board_id="two")
+
+    resp = client.put(f"/api/jobs/companies/{company.id}/board", json={"ats_kind": "lever", "board_id": "two"})
+
+    assert resp.status_code == 409
+    assert "This company already follows" in resp.text
+
+
+def test_switching_a_board_closes_the_old_boards_postings_and_clears_its_error(client):
+    company = _insert_company()
+    board = _insert_board(company.id, board_id="old", last_error="HTTP404")
+    with db.get_session() as session:
+        session.add(JobPosting(board_id=board.id, external_id="1", title="Old job",
+                               apply_url="https://old.example/1", content_hash="h"))
+        session.commit()
+
+    resp = client.put(f"/api/jobs/companies/{company.id}/board", json={"ats_kind": "ashby", "board_id": "new"})
+
+    assert resp.json()["last_error"] is None
+    with db.get_session() as session:
+        assert session.exec(select(JobPosting)).one().closed_at is not None
+
+    # Saving the same board again closes nothing more and is not a conflict.
+    assert client.put(f"/api/jobs/companies/{company.id}/board", json={"ats_kind": "ashby", "board_id": "new"}).status_code == 200

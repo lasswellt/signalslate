@@ -36,6 +36,10 @@ def _format_location(location) -> Optional[str]:
     return ", ".join(parts) if parts else None
 
 
+def _count(jobs: object) -> Optional[int]:
+    return len(jobs) if isinstance(jobs, list) else None
+
+
 class WorkableAdapter:
     """AtsAdapter for Workable-hosted job boards."""
 
@@ -82,7 +86,9 @@ class WorkableAdapter:
             return None
         if not isinstance(data, dict) or "jobs" not in data:
             return None
-        return BoardInfo(board_id=slug, company_name=data.get("name"), confidence=1.0)
+        return BoardInfo(
+            board_id=slug, company_name=data.get("name"), confidence=1.0, open_jobs=_count(data["jobs"])
+        )
 
     def list_postings(self, board_id: str) -> list[RawPosting]:
         """

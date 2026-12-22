@@ -155,7 +155,11 @@ class SmartRecruitersAdapter:
             company = content[0].get("company")
             if isinstance(company, dict):
                 company_name = company.get("name")
-        return BoardInfo(board_id=company_id, company_name=company_name, confidence=1.0)
+        total = data.get("totalFound")
+        return BoardInfo(
+            board_id=company_id, company_name=company_name, confidence=1.0,
+            open_jobs=total if isinstance(total, int) and not isinstance(total, bool) else None,
+        )
 
     def list_postings(self, board_id: str) -> list[RawPosting]:
         """

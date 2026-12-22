@@ -275,3 +275,15 @@ def test_fetch_json_error_on_invalid_json(monkeypatch, sleeps):
     assert data is None
     assert status == "error"
     assert error == "ValueError"
+
+
+def test_fetch_json_caps_a_very_long_retry_after(monkeypatch, sleeps):
+    route(
+        monkeypatch,
+        sequence(
+            FakeResponse(status_code=429, headers={"Retry-After": "3600"}),
+            FakeResponse(json_data={"ok": True}),
+        ),
+    )
+    assert ats.fetch_json("https://x.example/jobs")[1] == "ok"
+    assert sleeps == [60.0]
