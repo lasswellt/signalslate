@@ -181,6 +181,8 @@
       </div>
     </AsyncState>
 
+    <JobCatalogCard />
+
     <DialogShell
       ref="editorShell"
       :model-value="editorOpen"
@@ -253,6 +255,7 @@ import DialogShell from '~/components/ui/DialogShell.vue'
 import EmptyState from '~/components/ui/EmptyState.vue'
 import StatusChip from '~/components/ui/StatusChip.vue'
 import JobApplyDialog from '~/components/JobApplyDialog.vue'
+import JobCatalogCard from '~/components/JobCatalogCard.vue'
 import JobDetailDialog from '~/components/JobDetailDialog.vue'
 import JobSearchFilterForm from '~/components/JobSearchFilterForm.vue'
 import { useJobSearchApi } from '~/composables/useJobSearchApi'
