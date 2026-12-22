@@ -73,6 +73,43 @@ def test_preview_returns_total_and_sample_without_saving(client):
     assert client.post("/api/jobs/searches/preview", json={"typo": 1}).status_code == 422
 
 
+def test_preview_caps_how_many_postings_it_evaluates(client, monkeypatch):
+    company = _add(JobCompany(name="Acme", source="manual"))
+    muted = _add(JobCompany(name="Muted", source="manual", status="muted"))
+    boards = {
+        owner.name: _add(JobBoard(
+            company_id=owner.id, ats_kind="greenhouse", board_id=owner.name,
+            resolved_by="manual", confidence=1.0,
+        ))
+        for owner in (company, muted)
+    }
+    for owner, title, first_seen, posted_at, closed_at in [
+        ("Acme", "Engineer oldest", datetime(2026, 1, 9), datetime(2026, 1, 1), None),
+        ("Acme", "Engineer undated", datetime(2026, 1, 5), None, None),
+        ("Acme", "Engineer newest", datetime(2026, 1, 2), datetime(2026, 1, 8), None),
+        # Neither may take up room under the cap.
+        ("Acme", "Engineer closed", datetime(2026, 2, 1), None, datetime(2026, 2, 2)),
+        ("Muted", "Engineer muted", datetime(2026, 2, 1), None, None),
+    ]:
+        _add(JobPosting(
+            board_id=boards[owner].id, external_id=title, title=title, content_hash="hash",
+            apply_url="https://acme.example/apply", first_seen=first_seen, posted_at=posted_at,
+            closed_at=closed_at,
+        ))
+
+    def preview():
+        response = client.post("/api/jobs/searches/preview", json={"title_any": ["engineer"]})
+        assert response.status_code == 200, response.text
+        body = response.json()
+        return [item["title"] for item in body["items"]], body["total"], body["capped"]
+
+    assert job_search._PREVIEW_MAX_EVALUATED == 5000
+    monkeypatch.setattr(job_search, "_PREVIEW_MAX_EVALUATED", 2)
+    assert preview() == (["Engineer newest", "Engineer undated"], 2, True)
+    monkeypatch.setattr(job_search, "_PREVIEW_MAX_EVALUATED", 3)
+    assert preview() == (["Engineer newest", "Engineer undated", "Engineer oldest"], 3, False)
+
+
 def test_places_suggests_cities(client):
     response = client.get("/api/jobs/places", params={"q": "san"})
 
