@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "jobs-company-profiles",
-  "updated": "2026-12-22T21:04:33Z",
+  "updated": "2026-12-22T21:05:11Z",
   "tasks": [
     {
       "id": "T-001",
@@ -1451,6 +1451,67 @@
       },
       "origin": "plan",
       "notes": "README Jobs section: a 'Company profiles' subsection: what is collected and from where (Wikidata: industry, headquarters, founding year, employees with date, exchange and ticker; YC directory via yc-oss: batch, team size, stage; own postings: open jobs, weekly trend, remote policy, pay range, top skills, locations, departments, share of old postings; Hacker News: stories linking to the company's site), how matching works (website first, exact name with a business description second, shown as 'matched by name' and correctable), what is NOT available (funding, ratings, layoffs, H-1B, SEC filings; say none is collected), the four JOBS_PROFILE_* settings with defaults, company filters in saved searches and what 'unknown' means, attribution (Wikidata CC0; yc-oss; HN Algolia API). US English. CHANGELOG under ## [Unreleased]: Added entries for company profiles, company filters, the extra form controls (countries, employment type, ATS, minimum fit).\n\nREVISION (plan review round 1; where this conflicts with the text above, this wins):\n- README currently lists 'Company profiles and company-attribute filters, ghost-job flags and H-1B data' under 'Not covered yet' (about line 601): rewrite that bullet to what is still missing (H-1B, funding, ratings, SEC filings, layoffs).\n- State these limits: a listing with no end date on Wikidata still shows as listed after a delisting; YC data only for companies whose website is known; catalog-promoted companies have no website so they get name-only Wikidata matching and no news; company filters and the catalog sweep (yc_only never follows a new board).\n\nREVISION 2 (plan review round 2; wins over everything above):\n- The rewritten 'Not covered yet' bullet lists: per-posting ghost-job flags (the profile only shows the share of postings older than 90 days), H-1B, funding, ratings, SEC filings, layoffs."
+    },
+    {
+      "id": "T-015",
+      "title": "Board override addresses the company (check round 3, R3-01)",
+      "role": "backend",
+      "files": [
+        "api/routers/jobs.py",
+        "tests/test_api_jobs.py",
+        "web/components/JobCompaniesPanel.vue",
+        "web/composables/useJobsApi.ts"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "venv/bin/python -m pytest tests/test_api_jobs.py -q -p no:cacheprovider -k \"override or workday_board_id or switching_a_board\"",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q '/jobs/companies/{id}/board' api/routers/jobs.py",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -q 'jobs/boards/${seg' web/composables/useJobsApi.ts",
+          "timeout": 10
+        }
+      ],
+      "passes": true,
+      "status": "done",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": {
+        "ts": "2026-12-22T21:05:11Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "venv/bin/python -m pytest tests/test_api_jobs.py -q -p no:cacheprovider -k \"override or workday_board_id or switching_a_board\"",
+            "exit": 0,
+            "duration_ms": 1206,
+            "tail": ".........                                                                [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n9 passed, 25 deselected, 1 warning in 0.91s",
+            "recorded_at": "2026-12-22T21:05:11Z"
+          },
+          {
+            "cmd": "grep -q '/jobs/companies/{id}/board' api/routers/jobs.py",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-22T21:05:11Z"
+          },
+          {
+            "cmd": "! grep -q 'jobs/boards/${seg' web/composables/useJobsApi.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T21:05:11Z"
+          }
+        ]
+      },
+      "origin": "check",
+      "notes": "Filed by check round 3: the override dialog sent the company id as a board id. New PUT /jobs/companies/{id}/board; validation and 409 on both override routes."
     }
   ]
 }
