@@ -230,3 +230,12 @@ def test_domain_query_asks_for_up_to_fifty_entities():
     find_entity("Acme", "acme.com", fetch_fn=fake)
     assert fake.calls[0][1]["query"].endswith("LIMIT 50")
     assert fake.calls[1][1]["ids"].split("|") == qids
+
+
+def test_business_description_words_cover_contractors_and_plurals():
+    from pipeline.jobs.company import wikidata
+
+    for text in ("American defense contractor", "financial services company", "cloud services provider"):
+        assert wikidata._BUSINESS_RE.search(text), text
+    for text in ("family of beetles", "fictional character in the Gremlins franchise", "long, narrow band of color"):
+        assert not wikidata._BUSINESS_RE.search(text), text

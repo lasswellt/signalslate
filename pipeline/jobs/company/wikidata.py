@@ -26,8 +26,9 @@ _SAFE_HOST_RE = re.compile(r"[a-z0-9.-]+")
 _QID_RE = re.compile(r"Q[0-9]+")
 _LEGAL_SUFFIX_RE = re.compile(r"[,\s]+(?:inc|llc|ltd|corp|gmbh|co)\.?$")
 _BUSINESS_RE = re.compile(
-    r"\b(?:company|corporation|business|startup|firm|manufacturer|bank|retailer|software|platform"
-    r"|service|provider|airline|studio|agency)\b",
+    r"\b(?:compan(?:y|ies)|corporation|business|startup|start-up|firm|manufacturer|maker|bank|retailer"
+    r"|software|platform|services?|provider|airline|studio|agency|contractor|developer|vendor"
+    r"|enterprise|conglomerate|publisher|marketplace|insurer|operator|brand|chain)\b",
     re.IGNORECASE,
 )
 _TIME_RE = re.compile(r"\+([0-9]{4})-([0-9]{2})-([0-9]{2})T")
