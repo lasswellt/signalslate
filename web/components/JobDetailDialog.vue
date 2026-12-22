@@ -22,9 +22,28 @@
 
         <div class="q-gutter-xs q-mb-md" data-testid="job-details">
           <div>Job board: {{ humanize(posting.ats_kind) }}</div>
-          <div>Compensation: {{ posting.comp_text ?? '—' }}</div>
+          <div>Compensation: {{ payText }}</div>
+          <div>Seniority: {{ humanize(posting.seniority) }}</div>
           <div>Remote: {{ posting.remote === null ? '—' : posting.remote ? 'Yes' : 'No' }}</div>
+          <div>Posted: {{ formatDate(posting.posted_at) }}</div>
           <div>First seen: {{ formatDate(posting.first_seen) }} · {{ relativeTime(posting.first_seen) }}</div>
+        </div>
+
+        <div v-if="posting.skills.length" class="q-mb-md" data-testid="job-skills">
+          <q-chip v-for="skill in posting.skills" :key="skill" dense :label="skill" />
+        </div>
+
+        <div class="q-mb-md" data-testid="job-description">
+          <q-skeleton v-if="descriptionLoading" type="text" data-testid="job-description-loading" />
+          <q-banner v-else-if="descriptionError" dense class="bg-negative text-white" data-testid="job-description-error">
+            {{ descriptionError }}
+            <template #action>
+              <q-btn flat no-caps label="Retry" data-testid="job-description-retry" @click="loadDescription" />
+            </template>
+          </q-banner>
+          <!-- Interpolation only: the description comes from a third-party job board. -->
+          <div v-else-if="description" style="white-space: pre-wrap; overflow-wrap: anywhere">{{ description }}</div>
+          <div v-else class="text-grey-8">No description available.</div>
         </div>
 
         <q-banner v-if="createdApplication" dense class="bg-positive text-white q-mb-md" data-testid="job-application-created">
@@ -86,6 +105,47 @@ const api = useJobsApi()
 const submitting = ref(false)
 const submitError = ref<string | null>(null)
 const createdApplication = ref<ApplicationOut | null>(null)
+
+const description = ref<string | null>(null)
+const descriptionLoading = ref(false)
+const descriptionError = ref<string | null>(null)
+let descriptionRequest = 0
+
+// The source's own wording wins because it can carry the pay period; the parsed bounds are the fallback.
+const payText = computed(() => {
+  const posting = props.posting
+  if (!posting) return '—'
+  if (posting.comp_text) return posting.comp_text
+  const bounds = [...new Set([posting.salary_min, posting.salary_max])].filter((n) => n !== null)
+  if (bounds.length === 0) return '—'
+  const range = bounds.map((n) => formatNumber(n)).join(' - ')
+  const prefix = posting.salary_min === null ? 'Up to ' : posting.salary_max === null ? 'From ' : ''
+  return `${prefix}${posting.salary_currency ? `${posting.salary_currency} ` : ''}${range}`
+})
+
+/**
+ * Fetches the displayed posting's description, which list rows do not carry.
+ * @returns Nothing; failures are surfaced in `descriptionError`.
+ */
+async function loadDescription() {
+  const id = props.posting?.id
+  // A slow response for a previously opened posting must not overwrite the current one.
+  const current = ++descriptionRequest
+  description.value = null
+  descriptionError.value = null
+  if (!props.open || id === undefined) return
+  descriptionLoading.value = true
+  try {
+    const detail = await api.getPosting(id)
+    if (current === descriptionRequest) description.value = detail.description_text
+  } catch (err) {
+    if (current === descriptionRequest) descriptionError.value = errorText(err, 'Could not load the description')
+  } finally {
+    if (current === descriptionRequest) descriptionLoading.value = false
+  }
+}
+
+watch([() => props.open, () => props.posting?.id], () => void loadDescription(), { immediate: true })
 
 const isClosed = computed(() => props.posting?.closed_at != null)
 

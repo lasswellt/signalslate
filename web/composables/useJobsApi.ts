@@ -63,6 +63,50 @@ export interface PostingOut {
   fit_reason: string | null
   company_name: string
   ats_kind: string
+  posted_at: string | null
+  department: string | null
+  workplace_type: string | null
+  seniority: string | null
+  salary_min: number | null
+  salary_max: number | null
+  salary_currency: string | null
+  city: string | null
+  country: string | null
+  skills: string[]
+}
+
+// api/routers/jobs.py PostingDetailOut
+export interface JobPostingDetail extends PostingOut {
+  description_text: string | null
+}
+
+// api/routers/jobs.py PostingCountOut
+export interface JobPostingCount {
+  total: number
+}
+
+export interface JobPostingFilters {
+  minScore?: number
+  status?: 'open' | 'closed'
+  company?: string
+  text?: string
+  remote?: boolean
+}
+
+export interface JobPostingPageOptions extends JobPostingFilters {
+  limit?: number
+  offset?: number
+}
+
+// Shared by the list and count routes so their filters cannot drift apart.
+function postingFilterParams(filters: JobPostingFilters) {
+  return {
+    min_score: filters.minScore,
+    status: filters.status,
+    company: filters.company,
+    text: filters.text,
+    remote: filters.remote,
+  }
 }
 
 // api/routers/job_apply.py JobsProfileOut
@@ -246,24 +290,13 @@ export function useJobsApi() {
     overrideBoard: (id: number, payload: BoardOverrideBody) =>
       request<BoardOut>(url(`/jobs/boards/${seg(id)}`), { method: 'PUT', body: payload }),
     // GET /api/jobs/postings
-    listPostings: (
-      options: {
-        minScore?: number
-        status?: 'open' | 'closed'
-        company?: string
-        text?: string
-        remote?: boolean
-      } = {},
-    ) =>
+    listPostings: (options: JobPostingPageOptions = {}) =>
       request<PostingOut[]>(url('/jobs/postings'), {
-        params: {
-          min_score: options.minScore,
-          status: options.status,
-          company: options.company,
-          text: options.text,
-          remote: options.remote,
-        },
+        params: { ...postingFilterParams(options), limit: options.limit, offset: options.offset },
       }),
+    countPostings: (filters: JobPostingFilters = {}) =>
+      request<JobPostingCount>(url('/jobs/postings/count'), { params: postingFilterParams(filters) }),
+    getPosting: (id: number) => request<JobPostingDetail>(url(`/jobs/postings/${seg(id)}`)),
 
     // --- Profile / resume (api/routers/job_apply.py) ---
     getProfile: () => request<JobsProfileOut>(url('/jobs/profile')),

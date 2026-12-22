@@ -25,6 +25,16 @@ function posting(overrides: Partial<PostingOut> = {}): PostingOut {
     fit_reason: 'Decent match.',
     company_name: 'Acme Corp',
     ats_kind: 'greenhouse',
+    posted_at: null,
+    department: null,
+    workplace_type: null,
+    seniority: null,
+    salary_min: null,
+    salary_max: null,
+    salary_currency: null,
+    city: null,
+    country: null,
+    skills: [],
     ...overrides,
   }
 }
@@ -56,6 +66,7 @@ interface Call {
 
 interface Routes {
   postings?: PostingOut[] | Error
+  total?: number
   applications?: ApplicationOut[] | Error
   createApplication?: (body: Record<string, unknown>) => ApplicationOut | Error
 }
@@ -81,6 +92,11 @@ function stubApi(nextRoutes: Routes) {
         return value
       }
       if (method === 'GET' && path === '/api/jobs/postings') return answer(routes.postings ?? [])
+      if (method === 'GET' && path === '/api/jobs/postings/count') {
+        return { total: routes.total ?? (Array.isArray(routes.postings) ? routes.postings.length : 0) }
+      }
+      const detail = method === 'GET' ? /^\/api\/jobs\/postings\/(\d+)$/.exec(path) : null
+      if (detail) return { ...posting({ id: Number(detail[1]) }), description_text: null }
       if (method === 'GET' && path === '/api/jobs/applications') return answer(routes.applications ?? [])
       if (method === 'POST' && path === '/api/jobs/applications') {
         return answer(
@@ -271,6 +287,25 @@ describe('jobs postings page', () => {
     expect($('postings-empty-none')).toBeNull()
     expect($('postings-clear-filters')).not.toBeNull()
     vi.useRealTimers()
+  })
+
+  it('pages through postings using the count route', async () => {
+    stubApi({ postings: [posting()], total: 120 })
+    await mount(IndexHarness)
+    const lastCall = (path: string) => calls.filter((c) => c.path === path).at(-1)
+
+    expect($('postings-page-label')?.textContent).toContain('Page 1 of 3')
+    expect(lastCall('/api/jobs/postings')?.params).toMatchObject({ limit: '50', offset: '0' })
+
+    await click('postings-page-next')
+    expect($('postings-page-label')?.textContent).toContain('Page 2 of 3')
+    expect(lastCall('/api/jobs/postings')?.params).toMatchObject({ limit: '50', offset: '50' })
+
+    // A filter change starts over from the first page, and the count uses the same filter.
+    await click('postings-filter-status-open')
+    expect($('postings-page-label')?.textContent).toContain('Page 1 of 3')
+    expect(lastCall('/api/jobs/postings')?.params).toMatchObject({ offset: '0', status: 'open' })
+    expect(lastCall('/api/jobs/postings/count')?.params?.status).toBe('open')
   })
 
   it('opens JobDetailDialog when a posting row is clicked', async () => {

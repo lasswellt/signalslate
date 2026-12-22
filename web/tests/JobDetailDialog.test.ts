@@ -24,6 +24,16 @@ function posting(overrides: Partial<PostingOut> = {}): PostingOut {
     fit_reason: 'Strong match on backend and infra experience.',
     company_name: 'Acme Corp',
     ats_kind: 'greenhouse',
+    posted_at: null,
+    department: null,
+    workplace_type: null,
+    seniority: null,
+    salary_min: null,
+    salary_max: null,
+    salary_currency: null,
+    city: null,
+    country: null,
+    skills: [],
     ...overrides,
   }
 }
@@ -45,6 +55,7 @@ function application(overrides: Partial<ApplicationOut> = {}): ApplicationOut {
 }
 
 let createResult: () => unknown
+let descriptionText: string | null
 let calls: Array<{ method: string; path: string; body?: Record<string, unknown> }>
 
 function stubApi() {
@@ -59,6 +70,9 @@ function stubApi() {
         const result = createResult()
         if (result instanceof Error) throw result
         return result
+      }
+      if (method === 'GET' && path === '/api/jobs/postings/42') {
+        return { ...posting(), description_text: descriptionText }
       }
       throw new Error(`unexpected ${method} ${path}`)
     },
@@ -86,6 +100,7 @@ async function mountDialog(overrides: Partial<PostingOut> = {}) {
 
 beforeEach(() => {
   createResult = () => application()
+  descriptionText = null
   stubApi()
 })
 
@@ -104,6 +119,35 @@ describe('posting detail', () => {
     expect($('job-fit-score')?.textContent).toContain('82')
     expect($('job-details')?.textContent).toContain('$180k-$220k')
     expect($('job-closed-banner')).toBeNull()
+  })
+
+  it('shows the posting description as plain text', async () => {
+    descriptionText = 'Build things.\n<img src=x onerror=alert(1)>'
+    await mountDialog()
+
+    const description = $('job-description')
+    expect(description?.textContent).toContain('Build things.')
+    expect(description?.textContent).toContain('<img src=x onerror=alert(1)>')
+    expect(description?.querySelector('img')).toBeNull()
+  })
+
+  it('shows pay, seniority and skills', async () => {
+    await mountDialog({
+      comp_text: null,
+      salary_min: 180000,
+      salary_max: 220000,
+      salary_currency: 'USD',
+      seniority: 'staff',
+      skills: ['Python', 'Kubernetes'],
+      posted_at: '2026-09-03T12:00:00Z',
+    })
+
+    const details = $('job-details')?.textContent
+    expect(details).toContain('USD 180,000 - 220,000')
+    expect(details).toContain('Seniority: Staff')
+    expect(details).toMatch(/Posted: .*2026/)
+    expect($('job-skills')?.textContent).toContain('Python')
+    expect($('job-skills')?.textContent).toContain('Kubernetes')
   })
 
   it('shows a closed banner when closed_at is set', async () => {

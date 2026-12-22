@@ -91,7 +91,7 @@
           row-key="id"
           flat
           bordered
-          :rows-per-page-options="[25, 50, 0]"
+          hide-bottom
           data-testid="postings-table"
         >
           <template #body="rowProps">
@@ -120,6 +120,30 @@
             </q-tr>
           </template>
         </q-table>
+      </div>
+
+      <div class="row items-center justify-end q-gutter-sm q-mt-sm" data-testid="postings-pager">
+        <span class="text-grey-8" data-testid="postings-page-label">
+          Page {{ page }} of {{ pageCount }} · {{ formatNumber(total) }} postings
+        </span>
+        <q-btn
+          flat
+          round
+          icon="chevron_left"
+          aria-label="Previous page"
+          :disable="page <= 1"
+          data-testid="postings-page-prev"
+          @click="goToPage(page - 1)"
+        />
+        <q-btn
+          flat
+          round
+          icon="chevron_right"
+          aria-label="Next page"
+          :disable="page >= pageCount"
+          data-testid="postings-page-next"
+          @click="goToPage(page + 1)"
+        />
       </div>
     </AsyncState>
 
@@ -151,7 +175,7 @@ import JobDetailDialog from '~/components/JobDetailDialog.vue'
 import JobApplyDialog from '~/components/JobApplyDialog.vue'
 import { parseUtc } from '~/composables/useApi'
 import { useJobsApi } from '~/composables/useJobsApi'
-import type { ApplicationOut, PostingOut } from '~/composables/useJobsApi'
+import type { ApplicationOut, JobPostingFilters, PostingOut } from '~/composables/useJobsApi'
 
 const api = useJobsApi()
 
@@ -188,7 +212,13 @@ function clearFilters() {
   statusFilter.value = 'all'
 }
 
-const pagination = ref({ sortBy: 'fit_score', descending: true, rowsPerPage: 25, page: 1 })
+// rowsPerPage 0 shows every fetched row: paging happens server-side, so column sorting orders the current page.
+const pagination = ref({ sortBy: 'fit_score', descending: true, rowsPerPage: 0, page: 1 })
+
+const PAGE_SIZE = 50
+const page = ref(1)
+const total = ref(0)
+const pageCount = computed(() => Math.max(1, Math.ceil(total.value / PAGE_SIZE)))
 
 // Custom sort for fit_score: unscored (null) postings sort after every scored one, and ties break by
 // first_seen — same ordering as the previous computed sortedPostings, now expressed as a QTable
@@ -208,31 +238,49 @@ const columns: QTableColumn[] = [
   { name: 'first_seen', label: 'First seen', field: 'first_seen', align: 'left', sortable: true },
 ]
 
-async function fetchPostings(): Promise<PostingOut[]> {
-  return api.listPostings({
+function currentFilters(): JobPostingFilters {
+  return {
     minScore: minScoreFilter.value.trim() ? Number(minScoreFilter.value) : undefined,
     remote: remoteFilter.value === 'any' ? undefined : remoteFilter.value === 'remote',
     status: statusFilter.value === 'all' ? undefined : statusFilter.value,
     text: textFilter.value.trim() || undefined,
-  })
+  }
 }
 
+// Only the newest request may write its result, so quick filter or page changes cannot show stale rows.
+let latestLoad = 0
+
 async function load(silent = false) {
+  const current = ++latestLoad
   if (!silent) loading.value = true
   loadError.value = null
   try {
-    postings.value = await fetchPostings()
+    const filters = currentFilters()
+    const [rows, count] = await Promise.all([
+      api.listPostings({ ...filters, limit: PAGE_SIZE, offset: (page.value - 1) * PAGE_SIZE }),
+      api.countPostings(filters),
+    ])
+    if (current !== latestLoad) return
+    total.value = count.total
+    // The result set can shrink between requests and leave the current page past the end.
+    if (page.value > pageCount.value) return await goToPage(pageCount.value)
+    postings.value = rows
   } catch (error) {
-    loadError.value = errorText(error, 'Could not load postings')
+    if (current === latestLoad) loadError.value = errorText(error, 'Could not load postings')
   } finally {
-    loading.value = false
+    if (current === latestLoad) loading.value = false
   }
+}
+
+async function goToPage(next: number) {
+  page.value = next
+  await load(true)
 }
 
 // Filters re-fetch (server-side filtering); the text input's own :debounce="300" already delays
 // this watch firing while the user is still typing.
 watch([textFilter, minScoreFilter, remoteFilter, statusFilter], () => {
-  void load(true)
+  void goToPage(1)
 })
 
 const detailOpen = ref(false)
