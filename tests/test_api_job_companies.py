@@ -362,3 +362,34 @@ def test_refreshed_at_is_the_newest_network_fact_time(client):
         session.commit()
 
     assert _profile(client, company_id)["refreshed_at"] == "2026-01-06T06:00:00Z"
+
+
+def _rematch_points(monkeypatch, web) -> list[int]:
+    """How many requests had gone out each time saved searches were rematched."""
+    points = []
+    real = job_companies.rematch_all
+    monkeypatch.setattr(
+        job_companies, "rematch_all", lambda session: (points.append(len(web.calls)), real(session))[1]
+    )
+    return points
+
+
+def test_new_entity_rematches_only_once_its_facts_are_in(client, web, monkeypatch):
+    # Rematching between clearing the old facts and fetching the new ones would drop the
+    # company's matches and bring them back as unseen.
+    company_id = _company([("industry", ["Robotics"], "wikidata")], profile_match="name", wikidata_id="Q1")
+    web.entities = {"Q2": "Another robot maker"}
+    points = _rematch_points(monkeypatch, web)
+
+    _put_match(client, company_id, "Q2")
+
+    assert len(points) == 1 and points[0] > 0
+
+
+def test_removed_match_rematches_before_the_refresh(client, web, monkeypatch):
+    company_id = _company([("industry", ["Robotics"], "wikidata")], profile_match="name", wikidata_id="Q1")
+    points = _rematch_points(monkeypatch, web)
+
+    _put_match(client, company_id, None)
+
+    assert points[0] == 0

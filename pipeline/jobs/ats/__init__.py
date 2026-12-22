@@ -37,6 +37,9 @@ _log = logging.getLogger(__name__)
 _HTTP_TIMEOUT = 15
 _MAX_ATTEMPTS = 3
 _BACKOFF_SECONDS = 5.0
+# A server may ask for any wait; a longer one is treated as this, so one request cannot park a
+# collection run, or an API route that fetches inline, for minutes.
+_MAX_RETRY_AFTER_SECONDS = 60.0
 _RETRYABLE_STATUS = {429, 500, 502, 503, 504}
 
 _USER_AGENT = "SignalSlate JobsCollector/1.0 (+https://github.com/lasswellt/signalslate)"
@@ -162,7 +165,7 @@ def _retry_after_seconds(response: "requests.Response") -> Optional[float]:
     if not raw:
         return None
     try:
-        return max(0.0, float(raw))
+        return min(max(0.0, float(raw)), _MAX_RETRY_AFTER_SECONDS)
     except ValueError:
         return None
 

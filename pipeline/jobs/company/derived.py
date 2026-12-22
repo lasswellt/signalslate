@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Iterable, Optional
 
+from sqlalchemy import delete
 from sqlmodel import Session, col, select
 
 from pipeline.clock import utcnow
@@ -127,6 +128,9 @@ def _posting_facts(rows: list[Any], now: datetime) -> list[Fact]:
     return [Fact(name, value) for name, value in values.items() if value is not None and value != []]
 
 
+_STAT_RETENTION = timedelta(weeks=52)
+
+
 def _snapshot(session: Session, company_id: int, week: str, open_postings: int) -> None:
     stat = session.exec(
         select(JobCompanyStat).where(
@@ -199,6 +203,10 @@ def derive_all(
     ).all()
     for row in rows:
         grouped.setdefault(row.company_id, []).append(row)
+
+    # The profile shows half a year of weekly counts and the trend looks back weeks, not years.
+    oldest = (monday - _STAT_RETENTION).date().isoformat()
+    session.execute(delete(JobCompanyStat).where(col(JobCompanyStat.week_start) < oldest))
 
     summary = DerivedSummary()
     for company_id, postings in grouped.items():

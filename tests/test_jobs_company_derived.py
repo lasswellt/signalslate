@@ -205,3 +205,26 @@ def test_commit_every_releases_the_write_lock_between_batches(monkeypatch):
         monkeypatch.setattr(session, "commit", lambda: (commits.append(1), real())[1])
         assert derived.derive_all(session, commit_every=2).companies == 5
         assert len(commits) == 2
+
+
+def test_weekly_counts_older_than_a_year_are_dropped():
+    from datetime import datetime
+
+    from sqlmodel import select
+
+    from pipeline import db
+    from pipeline.db import JobCompany, JobCompanyStat
+    from pipeline.jobs.company import derived
+
+    with db.get_session() as session:
+        company = JobCompany(name="Acme", source="manual")
+        session.add(company)
+        session.commit()
+        for week in ("2024-01-01", "2026-06-01"):
+            session.add(JobCompanyStat(company_id=company.id, week_start=week, open_postings=3))
+        session.commit()
+
+        derived.derive_all(session, now=datetime(2026, 12, 22))
+        session.commit()
+
+        assert session.exec(select(JobCompanyStat.week_start)).all() == ["2026-06-01"]

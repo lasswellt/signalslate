@@ -215,7 +215,10 @@ def set_profile_match(id: CompanyId, body: ProfileMatchBody) -> CompanyProfileOu
         company.profile_match = "manual" if body.wikidata_id else "none"
         apply_profile(session, company)
         session.commit()
-        # Saved searches follow the correction now; the refresh below can take a while.
-        rematch_all(session)
+        if body.wikidata_id is None:
+            # A removal is final, so saved searches follow it now; the refresh can take a while.
+            # A new entity waits for its facts: rematching in between would drop the company's
+            # matches and bring them back as unseen.
+            rematch_all(session)
         _refresh_and_rematch(session, company)
         return _profile_out(session, company)

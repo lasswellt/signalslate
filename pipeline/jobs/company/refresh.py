@@ -144,6 +144,8 @@ def _refresh(
     session.refresh(company)
     if (company.wikidata_id, company.profile_match) != asked_about:
         lookup, found = None, None
+        # The corrected match was never asked about here, so the company is due again tomorrow.
+        result.failed = result.failed or company.profile_match != "none"
     if company.profile_match == "none":
         # The owner said this company has no entity: nothing from Wikidata may remain, whatever
         # an earlier run left behind.

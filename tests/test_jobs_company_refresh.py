@@ -461,6 +461,11 @@ def test_manual_entity_set_during_a_first_lookup_is_kept(session, web):
     assert (company.wikidata_id, company.profile_match) == ("Q1", "manual")
     assert company.description != "The wrong Acme"
 
+    # Nothing was asked about the corrected entity yet, so the company is due again the next day.
+    _run(session, web, now=NOW + timedelta(days=1))
+    session.refresh(company)
+    assert company.description == "The right Acme"
+
 
 def test_leftover_facts_of_a_removed_match_are_cleared_on_the_next_refresh(session, web):
     company = _add(session, "Acme", domain="acme.com", profile_match="none")
