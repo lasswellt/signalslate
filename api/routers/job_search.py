@@ -10,15 +10,17 @@ Design decisions:
   their match rows so a reopened posting does not come back as new.
 - A catalog import runs on a single worker thread: two at once would collide on the catalog's
   unique key, and the request stops waiting after a fixed time while the import carries on.
+  A request arriving while one runs waits on that run instead of queueing another.
 """
 import concurrent.futures
 import json
 import logging
+import threading
 from typing import Annotated, Literal, Optional
 
-from fastapi import APIRouter, Query, Response
+from fastapi import APIRouter, Path, Query, Response
 from pydantic import BaseModel, ConfigDict, StringConstraints
-from sqlalchemy import func
+from sqlalchemy import case, func
 from sqlmodel import Session, col, select
 
 from api.errors import coded
@@ -54,6 +56,11 @@ _IMPORT_TIMEOUT_SECONDS = 60
 _import_executor = concurrent.futures.ThreadPoolExecutor(
     max_workers=1, thread_name_prefix="jobs-catalog"
 )
+_import_lock = threading.Lock()
+_import_future: Optional[concurrent.futures.Future] = None
+
+# A larger id overflows SQLite's integer and would surface as a 500.
+SearchId = Annotated[int, Path(ge=1, le=2**63 - 1)]
 
 router = APIRouter(tags=["job-search"])
 
@@ -62,7 +69,7 @@ class SavedSearchBody(BaseModel):
     """The whole editable search: PUT replaces it, so an omitted field returns to its default."""
     model_config = ConfigDict(extra="forbid")
 
-    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
     filters: JobSearchFilters = JobSearchFilters()
     enabled: bool = True
     notify: bool = False
@@ -302,7 +309,7 @@ def catalog_status() -> CatalogOut:
             func.count(),
             func.count(col(JobBoardCatalog.last_swept_at)),
             func.count(col(JobBoardCatalog.promoted_board_id)),
-            func.sum(col(JobBoardCatalog.dead)),
+            func.sum(case((col(JobBoardCatalog.dead), 1), else_=0)),
         )
         .group_by(col(JobBoardCatalog.ats_kind))
         .order_by(col(JobBoardCatalog.ats_kind))
@@ -322,9 +329,18 @@ def _run_import():
         return import_catalog(session)
 
 
+def _current_import() -> concurrent.futures.Future:
+    """The running import, starting one only when none is."""
+    global _import_future
+    with _import_lock:
+        if _import_future is None or _import_future.done():
+            _import_future = _import_executor.submit(_run_import)
+        return _import_future
+
+
 @router.post("/jobs/catalog/import", response_model=CatalogImportOut)
 def import_board_catalog() -> CatalogImportOut:
-    future = _import_executor.submit(_run_import)
+    future = _current_import()
     try:
         summary = future.result(timeout=_IMPORT_TIMEOUT_SECONDS)
     except concurrent.futures.TimeoutError:
@@ -335,13 +351,13 @@ def import_board_catalog() -> CatalogImportOut:
 
 
 @router.get("/jobs/searches/{id}", response_model=SavedSearchOut)
-def get_search(id: int) -> SavedSearchOut:
+def get_search(id: SearchId) -> SavedSearchOut:
     with db.get_session() as session:
         return _search_out(_require(session, id), _counts(session))
 
 
 @router.put("/jobs/searches/{id}", response_model=SavedSearchOut)
-def update_search(id: int, body: SavedSearchBody) -> SavedSearchOut:
+def update_search(id: SearchId, body: SavedSearchBody) -> SavedSearchOut:
     with db.get_session() as session:
         search = _require(session, id)
         search.name = body.name
@@ -356,14 +372,14 @@ def update_search(id: int, body: SavedSearchBody) -> SavedSearchOut:
 
 
 @router.delete("/jobs/searches/{id}", status_code=204, response_class=Response)
-def remove_search(id: int) -> None:
+def remove_search(id: SearchId) -> None:
     with db.get_session() as session:
         if not delete_search(session, id):
             raise coded(404, "search_not_found", "No such saved search")
 
 
 @router.post("/jobs/searches/{id}/run", response_model=SearchRunOut)
-def run_search(id: int) -> SearchRunOut:
+def run_search(id: SearchId) -> SearchRunOut:
     with db.get_session() as session:
         summary = rematch_search(session, _require(session, id))
         return SearchRunOut(added=summary.added, removed=summary.removed, failed=summary.failed)
@@ -371,7 +387,7 @@ def run_search(id: int) -> SearchRunOut:
 
 @router.get("/jobs/searches/{id}/results", response_model=SearchResultsOut)
 def list_results(
-    id: int,
+    id: SearchId,
     page: int = Query(1, ge=1, le=1_000_000),  # bounded so the SQL OFFSET cannot overflow
     page_size: int = Query(50, ge=1, le=MAX_RESULTS_PAGE),
     sort: Literal["posted", "first_matched", "fit", "salary"] = "posted",
@@ -386,7 +402,7 @@ def list_results(
 
 
 @router.post("/jobs/searches/{id}/seen", response_model=MarkSeenOut)
-def mark_search_seen(id: int, body: Optional[MarkSeenBody] = None) -> MarkSeenOut:
+def mark_search_seen(id: SearchId, body: Optional[MarkSeenBody] = None) -> MarkSeenOut:
     with db.get_session() as session:
         _require(session, id)
         return MarkSeenOut(marked=mark_seen(session, id, body.posting_ids if body else None))

@@ -8,6 +8,7 @@ Design decisions:
 - For every kind but Workday the csv slug is stored exactly as given: real slugs contain dots and
   percent-encoding (monday.com), which a URL match would truncate. Workday has no usable slug
   column; its board id ("tenant|wdN|site") only exists in the url, so it comes from the adapter.
+- A slug goes into the adapter's request path, so one that would rewrite that path is skipped.
 - A re-import refreshes rows but never touches dead or fail_count: a public list still naming a
   board is no evidence that the board answers again.
 - Each kind commits on its own, so a later kind's failure cannot discard an earlier one's rows.
@@ -45,9 +46,10 @@ class CatalogImportSummary:
 def _board_slug(kind: str, row: dict) -> Optional[str]:
     """The adapter's board id for one csv row, or None when the row yields none."""
     if kind == "workday":
-        return get_adapter(kind).match_url((row.get("url") or "").strip())
-    slug = row.get("slug") or ""
-    if not slug.strip() or "://" in slug:
+        slug = get_adapter(kind).match_url((row.get("url") or "").strip())
+    else:
+        slug = row.get("slug") or ""
+    if not slug or not slug.strip() or slug in (".", "..") or any(c in slug for c in "/\\?#"):
         return None
     return slug
 

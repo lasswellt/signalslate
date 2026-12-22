@@ -26,15 +26,14 @@ Design decisions:
 - Every non-2xx response raises AssistApiError with the server's {code, message} body (or its raw
   text when the body isn't the usual coded-error shape) instead of returning a malformed dict or
   swallowing the failure — see module docstring above.
-- fetch_application composes three GETs (applications list, postings list, profile) rather than
-  requiring a new "give me everything" server endpoint: neither GET /jobs/applications nor
-  GET /jobs/postings exposes a by-id lookup, only list+filter (api/routers/job_apply.py,
-  api/routers/jobs.py), and this task's scope excludes touching those routers. The runner still
-  gets everything it needs to work: the application row (incl. its packet/cover-letter/screening
-  drafts), its posting (incl. ats_kind, for pipeline.jobs.apply.get_playbook(ats_kind), which the
-  caller invokes locally — it is a pure function, no network) and a profile subset that already
-  excludes raw resume bytes (JobsProfileOut only ever carries resume_paths, server-side file paths,
-  never file content).
+- fetch_application composes three GETs (applications list, posting by id, profile) rather than
+  requiring a new "give me everything" server endpoint. GET /jobs/applications has no by-id lookup,
+  so the application is picked out of the list; the posting is fetched by id because GET
+  /jobs/postings is paged and an older posting is not on its first page. The runner gets everything
+  it needs to work: the application row (incl. its packet/cover-letter/screening drafts), its
+  posting (incl. ats_kind, for pipeline.jobs.apply.get_playbook(ats_kind), which the caller invokes
+  locally — it is a pure function, no network) and a profile subset that already excludes raw resume
+  bytes (JobsProfileOut only ever carries resume_paths, server-side file paths, never file content).
 - download_file reads the whole response body into memory via `.content` and writes it in one
   `open(...).write()` rather than a chunked/streaming download: resumes and cover letters are
   capped well under 5 MB server-side (api/routers/job_apply.py's _RESUME_MAX_BYTES), and a uniform
@@ -177,12 +176,13 @@ class AssistClient:
             application_id: The JobApplication id to fetch.
 
         Returns:
-            {"application": <ApplicationOut dict>, "posting": <PostingOut dict, or None if the
-            posting is somehow missing>, "profile": <JobsProfileOut dict>}.
+            {"application": <ApplicationOut dict>, "posting": <PostingDetailOut dict, or None if the
+            posting no longer exists>, "profile": <JobsProfileOut dict>}.
 
         Raises:
             AssistApiError: application_id was not found among GET /api/jobs/applications (code
-                "application_not_found"), or any of the three GETs returned a non-2xx response.
+                "application_not_found"), or any of the three GETs returned a non-2xx response
+                other than a 404 for the posting.
         """
         applications = self._request("GET", "/api/jobs/applications").json()
         application = next((row for row in applications if row["id"] == application_id), None)
@@ -192,8 +192,12 @@ class AssistClient:
                 status_code=404,
                 code="application_not_found",
             )
-        postings = self._request("GET", "/api/jobs/postings").json()
-        posting = next((row for row in postings if row["id"] == application["posting_id"]), None)
+        try:
+            posting = self._request("GET", f"/api/jobs/postings/{application['posting_id']}").json()
+        except AssistApiError as exc:
+            if exc.status_code != 404:
+                raise
+            posting = None
         profile = self._request("GET", "/api/jobs/profile").json()
         return {"application": application, "posting": posting, "profile": profile}
 

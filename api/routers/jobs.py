@@ -37,9 +37,9 @@ import concurrent.futures
 import json
 import logging
 from datetime import timedelta
-from typing import Any, Literal, Optional
+from typing import Annotated, Any, Literal, Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Path, Query
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import col, func, select
@@ -430,7 +430,7 @@ def count_postings(conditions: list[Any] = Depends(_posting_filters)) -> Posting
 
 
 @router.get("/jobs/postings/{id}", response_model=PostingDetailOut)
-def get_posting(id: int) -> PostingDetailOut:
+def get_posting(id: Annotated[int, Path(ge=1, le=2**63 - 1)]) -> PostingDetailOut:
     """One posting with its plain-text description."""
     with db.get_session() as session:
         row = session.get(JobPosting, id)

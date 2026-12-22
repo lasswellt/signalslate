@@ -13,9 +13,9 @@ import json
 import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Literal, Optional, Union
+from typing import Annotated, Literal, Optional, Union
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from pipeline.jobs import slug_candidates
 from pipeline.jobs.geo import haversine_km
@@ -26,6 +26,9 @@ Seniority = Literal[
     "intern", "junior", "mid", "senior", "staff", "principal", "manager", "director", "vp",
     "executive",
 ]
+# Bounds on user input: every term is compiled into a regex and run against every open posting.
+_Text = Annotated[str, StringConstraints(max_length=200)]
+_MAX_ENTRIES = 100
 
 
 class JobSearchLocation(BaseModel):
@@ -33,11 +36,12 @@ class JobSearchLocation(BaseModel):
     be ruled out even though it has no coordinates."""
     model_config = ConfigDict(extra="forbid")
 
-    label: str
-    lat: float = Field(ge=-90, le=90)
-    lon: float = Field(ge=-180, le=180)
-    radius_km: float = Field(gt=0)
-    country: Optional[str] = None  # ISO 3166 alpha-2
+    label: _Text
+    lat: float = Field(ge=-90, le=90, allow_inf_nan=False)
+    lon: float = Field(ge=-180, le=180, allow_inf_nan=False)
+    # Infinity would be stored as null and break the saved row; 20040 km is half the equator.
+    radius_km: float = Field(gt=0, le=20040, allow_inf_nan=False)
+    country: Optional[_Text] = None  # ISO 3166 alpha-2
 
 
 class JobSearchFilters(BaseModel):
@@ -45,26 +49,26 @@ class JobSearchFilters(BaseModel):
     search."""
     model_config = ConfigDict(extra="forbid")
 
-    title_any: list[str] = []
-    title_all: list[str] = []
-    title_none: list[str] = []
-    keywords_any: list[str] = []
-    keywords_all: list[str] = []
-    keywords_none: list[str] = []
-    skills_any: list[str] = []
-    skills_all: list[str] = []
-    locations: list[JobSearchLocation] = []
-    countries: list[str] = []
-    workplace: list[Workplace] = []
+    title_any: list[_Text] = Field(default=[], max_length=_MAX_ENTRIES)
+    title_all: list[_Text] = Field(default=[], max_length=_MAX_ENTRIES)
+    title_none: list[_Text] = Field(default=[], max_length=_MAX_ENTRIES)
+    keywords_any: list[_Text] = Field(default=[], max_length=_MAX_ENTRIES)
+    keywords_all: list[_Text] = Field(default=[], max_length=_MAX_ENTRIES)
+    keywords_none: list[_Text] = Field(default=[], max_length=_MAX_ENTRIES)
+    skills_any: list[_Text] = Field(default=[], max_length=_MAX_ENTRIES)
+    skills_all: list[_Text] = Field(default=[], max_length=_MAX_ENTRIES)
+    locations: list[JobSearchLocation] = Field(default=[], max_length=_MAX_ENTRIES)
+    countries: list[_Text] = Field(default=[], max_length=_MAX_ENTRIES)
+    workplace: list[Workplace] = Field(default=[], max_length=_MAX_ENTRIES)
     include_unknown_location: bool = True
-    seniority: list[Seniority] = []
+    seniority: list[Seniority] = Field(default=[], max_length=_MAX_ENTRIES)
     salary_min: Optional[int] = Field(default=None, ge=0)
-    salary_currency: str = "USD"
+    salary_currency: _Text = "USD"
     include_unknown_salary: bool = True
     posted_within_days: Optional[int] = Field(default=None, ge=1, le=3650)
-    employment_types: list[str] = []
-    companies_none: list[str] = []
-    ats_kinds: list[str] = []
+    employment_types: list[_Text] = Field(default=[], max_length=_MAX_ENTRIES)
+    companies_none: list[_Text] = Field(default=[], max_length=_MAX_ENTRIES)
+    ats_kinds: list[_Text] = Field(default=[], max_length=_MAX_ENTRIES)
     min_fit_score: Optional[int] = Field(default=None, ge=0, le=100)
 
 
