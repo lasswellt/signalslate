@@ -7,6 +7,8 @@ Design decisions:
 - A row that still matches is never rewritten: first_matched_at and seen_at survive every rematch.
 - Only open postings are evaluated. A closed posting keeps its row, so one that reopens does not
   come back as new and unseen; search_results() hides it meanwhile.
+- Postings of muted companies are treated the same way: not evaluated, hidden from results, rows
+  kept in case the company is unmuted.
 - One posting or search that cannot be evaluated is logged and counted, and its existing rows are
   left alone: a failure is no evidence that the posting stopped matching.
 - The caller passes a session; these functions commit it, like inventory.py.
@@ -46,12 +48,13 @@ class JobMatchSummary:
 
 
 def _open_postings(session: Session, posting_ids: Optional[list[int]] = None):
-    """(posting, board, company) for every open posting, or for the open ones among posting_ids."""
+    """(posting, board, company) for every open posting of a company that is not muted, or for
+    those among posting_ids."""
     statement = (
         select(JobPosting, JobBoard, JobCompany)
         .join(JobBoard, col(JobBoard.id) == JobPosting.board_id)
         .join(JobCompany, col(JobCompany.id) == JobBoard.company_id)
-        .where(col(JobPosting.closed_at).is_(None))
+        .where(col(JobPosting.closed_at).is_(None), JobCompany.status != "muted")
     )
     if posting_ids is None:
         return list(session.exec(statement))
@@ -214,6 +217,7 @@ def search_results(
     conditions = [
         JobSearchMatch.search_id == search_id,
         col(JobPosting.closed_at).is_(None),
+        JobCompany.status != "muted",
     ]
     if unseen_only:
         conditions.append(col(JobSearchMatch.seen_at).is_(None))

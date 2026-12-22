@@ -202,6 +202,28 @@ def test_results_exclude_closed_postings(session, board):
     assert closing.id in _matched(session, search)
 
 
+def test_muted_company_postings_do_not_match(session, board):
+    posting = _posting(session, board)
+    search = _search(session)
+    company = session.get(JobCompany, board.company_id)
+    company.status = "muted"
+    _add(session, company)
+
+    assert match_postings(session, [posting.id]).added == 0
+    assert rematch_search(session, search).added == 0
+
+    company.status = "active"
+    _add(session, company)
+    assert rematch_search(session, search).added == 1
+
+    company.status = "muted"
+    _add(session, company)
+    assert search_results(session, search.id) == ([], 0)
+    # The row stays, so unmuting does not report the posting as new.
+    assert rematch_search(session, search).removed == 0
+    assert _matched(session, search) == {posting.id}
+
+
 def test_mark_seen_and_unseen_only(session, board):
     one, two, three = (_posting(session, board) for _ in range(3))
     search, other = _search(session), _search(session)

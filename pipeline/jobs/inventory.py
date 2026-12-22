@@ -46,18 +46,24 @@ Design decisions (docs/_research/2026-09-21_jobs-collector.md §Dedup / change d
 - Search fields are parsed here, once, so queries never re-read markup. Parsing reruns only when
   content_hash changes or description_text is empty, which also backfills older rows. Fields the
   adapter reports directly are not all covered by content_hash, so they are copied on every poll.
-- Saved searches are matched inside poll_board(), so every caller that polls a board (daily run,
-  catalog sweep, manual rescan) records matches the same way. It runs after the board's commit,
-  so a matching failure cannot undo the poll.
+- Saved searches are matched inside store_listing(), so every path that stores a board's postings
+  (daily run, catalog sweep, manual rescan) records matches the same way. It runs after the
+  board's commit, so a matching failure cannot undo the poll.
+- Adapters pass on whatever the ATS sent, so usable_postings() checks types, the apply link's
+  scheme and repeated ids before anything is parsed. A posting it drops counts as not listed, so
+  a stored row whose link is no longer http(s) closes like any other missing posting.
+- Parsing a large board takes seconds, and SQLite allows one writer. prepare_listing() therefore
+  does all of it before store_listing() makes the first write.
 - resolve_fn/research_fn/get_adapter_fn are injectable keyword args, matching sync_all's
   registrar_factory and refresh_snapshots' inspect_fn: tests exercise the real upsert/missed_polls
   logic against fakes rather than mocking pipeline.jobs.resolve/research/ats.
 """
 import json
 import logging
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timedelta, timezone
-from typing import Callable, Optional
+from typing import Any, Callable, Optional
+from urllib.parse import urlsplit
 
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import col, select
@@ -94,6 +100,7 @@ class PollSummary:
     postings_upserted: int = 0
     postings_closed: int = 0
     postings_reopened: int = 0
+    postings_skipped: int = 0  # unusable: a bad apply link, or no id or title
 
 
 def _pending_companies(session: "db.Session") -> list[JobCompany]:
@@ -204,9 +211,48 @@ def _workplace(value: Optional[str]) -> Optional[str]:
     return key if key in ("remote", "hybrid", "onsite") else None
 
 
-def _normalize(posting: JobPosting, raw: RawPosting) -> None:
-    """Fills the parsed search fields. A parser failure leaves description_text empty, so the
-    next poll tries again."""
+def _usable_link(url: object) -> bool:
+    """Whether url is safe to offer as a link: http(s) only, so never "javascript:" or "data:"."""
+    try:
+        return isinstance(url, str) and urlsplit(url).scheme in ("http", "https")
+    except ValueError:  # e.g. "http://["
+        return False
+
+
+def usable_postings(raw_postings: list[RawPosting]) -> tuple[list[RawPosting], int]:
+    """
+    The postings that can be stored, first one per external_id, with wrong-typed fields cleared.
+
+    Returns:
+        (postings, skipped), where skipped counts postings without a usable id, title or http(s)
+        apply link. Repeats of an id are dropped without being counted.
+    """
+    def text(value: Any) -> Optional[str]:
+        return value if isinstance(value, str) else None
+
+    usable: dict[str, RawPosting] = {}
+    skipped = 0
+    for raw in raw_postings:
+        if not (text(raw.external_id) and text(raw.title) and _usable_link(raw.url)):
+            skipped += 1
+            continue
+        usable.setdefault(raw.external_id, replace(
+            raw,
+            description=text(raw.description) or "",
+            location=text(raw.location),
+            remote=raw.remote if isinstance(raw.remote, bool) else None,
+            comp_text=text(raw.comp_text),
+            posted_at=text(raw.posted_at),
+            department=text(raw.department),
+            workplace_type=text(raw.workplace_type),
+            employment_type=text(raw.employment_type),
+        ))
+    return list(usable.values()), skipped
+
+
+def normalized_fields(raw: RawPosting) -> dict[str, Any]:
+    """The parsed search columns for one posting. A parser failure gives only an empty
+    description_text, so the next poll tries again."""
     try:
         text = html_to_text(raw.description)
         salary = parse_salary(raw.comp_text)
@@ -216,49 +262,82 @@ def _normalize(posting: JobPosting, raw: RawPosting) -> None:
         skills = extract_skills(f"{raw.title}\n{text}")
         seniority = parse_seniority(raw.title)
     except Exception as exc:  # one unparseable posting must never stop the others
-        _log.warning("jobs normalize: posting on board %s failed: %s", posting.board_id, type(exc).__name__)
-        posting.description_text = None
-        return
+        _log.warning("jobs normalize: a posting failed: %s", type(exc).__name__)
+        return {"description_text": None}
 
     primary = location.places[0] if location.places else Place()
-    posting.description_text = text
-    posting.seniority = seniority
-    posting.salary_min = salary.salary_min
-    posting.salary_max = salary.salary_max
-    posting.salary_currency = salary.currency
-    posting.salary_period = salary.period
-    posting.country = primary.country
-    posting.region = primary.region
-    posting.city = primary.city
-    posting.lat = primary.lat
-    posting.lon = primary.lon
-    posting.locations_json = json.dumps([asdict(place) for place in location.places])
-    posting.skills = json.dumps(skills)
-    posting.workplace_type = _workplace(raw.workplace_type) or (
-        "hybrid" if location.hybrid else "remote" if location.remote or raw.remote else None
-    )
+    return {
+        "description_text": text,
+        "seniority": seniority,
+        "salary_min": salary.salary_min,
+        "salary_max": salary.salary_max,
+        "salary_currency": salary.currency,
+        "salary_period": salary.period,
+        "country": primary.country,
+        "region": primary.region,
+        "city": primary.city,
+        "lat": primary.lat,
+        "lon": primary.lon,
+        "locations_json": json.dumps([asdict(place) for place in location.places]),
+        "skills": json.dumps(skills),
+        "workplace_type": _workplace(raw.workplace_type) or (
+            "hybrid" if location.hybrid else "remote" if location.remote or raw.remote else None
+        ),
+    }
+
+
+@dataclass
+class PreparedListing:
+    """One board's listing with all parsing done, ready for store_listing()."""
+    existing: dict[str, JobPosting]  # the board's stored postings by external_id
+    # (posting, content hash, parsed columns); the columns are empty when the stored ones are current
+    postings: list[tuple[RawPosting, str, dict[str, Any]]]
+    skipped: int
+
+
+def prepare_listing(
+    session: "db.Session", board: Optional[JobBoard], raw_postings: list[RawPosting]
+) -> PreparedListing:
+    """
+    Does the slow part of storing a listing. Only reads, so call it with no pending session
+    changes: its query would flush them and hold the write lock during the parsing.
+
+    Args:
+        session: An open SQLModel Session.
+        board: The board the listing belongs to, or None when it is not stored yet.
+        raw_postings: The adapter's listing, unchecked.
+    """
+    usable, skipped = usable_postings(raw_postings)
+    existing = {}
+    if board is not None:
+        rows = session.exec(select(JobPosting).where(JobPosting.board_id == board.id)).all()
+        existing = {posting.external_id: posting for posting in rows}
+
+    prepared = []
+    for raw in usable:
+        new_hash = content_hash(
+            raw.title, raw.description,
+            location=raw.location, remote=raw.remote, comp_text=raw.comp_text, apply_url=raw.url,
+        )
+        posting = existing.get(raw.external_id)
+        stale = posting is None or posting.content_hash != new_hash or not posting.description_text
+        prepared.append((raw, new_hash, normalized_fields(raw) if stale else {}))
+    return PreparedListing(existing, prepared, skipped)
 
 
 def _upsert_postings(
-    session: "db.Session", board: JobBoard, raw_postings: list, now,
+    session: "db.Session", board: JobBoard, listing: PreparedListing, now: datetime,
 ) -> tuple[int, int, int]:
     """One board's postings upsert + missed-polls/close pass. Returns
     (postings_upserted, postings_closed, postings_reopened) for this board."""
     settings = jobs_settings()
     upserted = closed = reopened = 0
 
-    assert board.id is not None  # board came from a select() on the DB, so it always has a primary key
-    existing = session.exec(select(JobPosting).where(JobPosting.board_id == board.id)).all()
-    existing_by_external_id = {posting.external_id: posting for posting in existing}
-    seen_external_ids = {raw.external_id for raw in raw_postings}
+    assert board.id is not None  # callers pass a flushed board, so it always has a primary key
+    seen_external_ids = {raw.external_id for raw, _, _ in listing.postings}
 
-    for raw in raw_postings:
-        new_hash = content_hash(
-            raw.title, raw.description,
-            location=raw.location, remote=raw.remote, comp_text=raw.comp_text, apply_url=raw.url,
-        )
-        posting = existing_by_external_id.get(raw.external_id)
-        stale = posting is None or posting.content_hash != new_hash or not posting.description_text
+    for raw, new_hash, parsed in listing.postings:
+        posting = listing.existing.get(raw.external_id)
         if posting is None:
             posting = JobPosting(
                 board_id=board.id,
@@ -285,8 +364,8 @@ def _upsert_postings(
             if posting.closed_at is not None:
                 posting.closed_at = None
                 reopened += 1
-        if stale:
-            _normalize(posting, raw)
+        for name, value in parsed.items():
+            setattr(posting, name, value)
         posting.posted_at = _parse_posted_at(raw.posted_at)
         posting.department = raw.department
         posting.employment_type = raw.employment_type
@@ -294,7 +373,7 @@ def _upsert_postings(
         session.add(posting)
         upserted += 1
 
-    for external_id, posting in existing_by_external_id.items():
+    for external_id, posting in listing.existing.items():
         if external_id in seen_external_ids or posting.closed_at is not None:
             continue
         posting.missed_polls += 1
@@ -304,6 +383,35 @@ def _upsert_postings(
         session.add(posting)
 
     return upserted, closed, reopened
+
+
+def store_listing(session: "db.Session", board: JobBoard, listing: PreparedListing) -> PollSummary:
+    """
+    Writes and commits a prepared listing, then records saved-search matches for the board's open
+    postings. Raises whatever the database raises; the caller rolls back.
+    """
+    now = utcnow()
+    upserted, closed, reopened = _upsert_postings(session, board, listing, now)
+
+    board.last_error = None
+    board.last_polled_at = now
+    session.add(board)
+    session.commit()
+    if listing.skipped:
+        _log.warning("jobs store_listing: board %s: %d unusable postings", board.id, listing.skipped)
+
+    open_ids = select(JobPosting.id).where(
+        JobPosting.board_id == board.id, col(JobPosting.closed_at).is_(None)
+    )
+    match_postings(session, list(session.exec(open_ids)))
+
+    return PollSummary(
+        boards_polled=1,
+        postings_upserted=upserted,
+        postings_closed=closed,
+        postings_reopened=reopened,
+        postings_skipped=listing.skipped,
+    )
 
 
 def poll_board(
@@ -321,39 +429,21 @@ def poll_board(
 
     Returns:
         PollSummary for this board alone. A board whose adapter raises (an "unavailable" transient
-        flake, per each adapter's own contract) is recorded via JobBoard.last_error and reported as
-        failed; its JobPosting rows are left completely untouched, never counted toward
-        missed_polls.
+        flake, per each adapter's own contract) or whose postings cannot be stored is recorded via
+        JobBoard.last_error and reported as failed; its JobPosting rows are left completely
+        untouched, never counted toward missed_polls.
     """
     try:
         adapter = get_adapter_fn(board.ats_kind)
         raw_postings = adapter.list_postings(board.board_id)
-    except Exception as exc:  # one board's adapter failure must never stop the others
+        return store_listing(session, board, prepare_listing(session, board, raw_postings))
+    except Exception as exc:  # one board's failure must never stop the others
+        session.rollback()
         _log.warning("jobs poll_board: board %s failed: %s", board.id, type(exc).__name__)
         board.last_error = type(exc).__name__
         session.add(board)
         session.commit()
         return PollSummary(boards_failed=1)
-
-    now = utcnow()
-    upserted, closed, reopened = _upsert_postings(session, board, raw_postings, now)
-
-    board.last_error = None
-    board.last_polled_at = now
-    session.add(board)
-    session.commit()
-
-    open_ids = select(JobPosting.id).where(
-        JobPosting.board_id == board.id, col(JobPosting.closed_at).is_(None)
-    )
-    match_postings(session, list(session.exec(open_ids)))
-
-    return PollSummary(
-        boards_polled=1,
-        postings_upserted=upserted,
-        postings_closed=closed,
-        postings_reopened=reopened,
-    )
 
 
 def poll_all(
@@ -379,5 +469,6 @@ def poll_all(
         summary.postings_upserted += outcome.postings_upserted
         summary.postings_closed += outcome.postings_closed
         summary.postings_reopened += outcome.postings_reopened
+        summary.postings_skipped += outcome.postings_skipped
 
     return summary

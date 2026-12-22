@@ -596,3 +596,57 @@ def test_bad_posted_at_is_stored_as_none(session, board):
 
     assert posting.posted_at is None
     assert posting.description_text == "desc"
+
+
+# --------------------------------------------------------------------------------------------
+# untrusted listings
+# --------------------------------------------------------------------------------------------
+
+
+def test_bad_posting_does_not_stop_later_boards(session, monkeypatch):
+    monkeypatch.setattr(inventory, "jobs_settings", _settings)
+    company = _company(session)
+    odd = _board(session, company.id, ats_kind="greenhouse", board_id="odd")
+    broken = _board(session, company.id, ats_kind="lever", board_id="broken")
+    good = _board(session, company.id, ats_kind="ashby", board_id="good")
+    broken_ids = (broken.id, _posting(session, broken.id, external_id="kept").id)
+    adapters = {
+        "greenhouse": FakeAdapter(postings=[
+            _raw(external_id="malformed", url="http://["),
+            _raw(external_id="typed", employment_type={"a": 1}, workplace_type=5, location=["x"],
+                 description=None, remote="yes"),
+        ]),
+        # SQLite cannot store a lone surrogate, so this one fails in the write itself.
+        "lever": FakeAdapter(postings=[_raw(title="bad \ud800")]),
+        "ashby": FakeAdapter(postings=[_raw()]),
+    }
+
+    summary = inventory.poll_all(session, get_adapter_fn=adapters.__getitem__)
+
+    assert (summary.boards_polled, summary.boards_failed, summary.postings_skipped) == (2, 1, 1)
+    stored = session.exec(select(JobPosting).where(JobPosting.board_id == odd.id)).one()
+    assert (stored.external_id, stored.employment_type, stored.workplace_type, stored.location) == (
+        "typed", None, None, None)
+    assert session.get(JobBoard, broken_ids[0]).last_error == "UnicodeEncodeError"
+    assert session.get(JobPosting, broken_ids[1]).missed_polls == 0
+    assert session.get(JobBoard, good.id).last_error is None
+    assert session.exec(select(JobPosting).where(JobPosting.board_id == good.id)).one().title == "Engineer"
+
+
+def test_duplicate_external_id_in_one_listing_is_stored_once(session, board):
+    adapter = FakeAdapter(postings=[_raw(title="First"), _raw(title="Second")])
+
+    summary = inventory.poll_board(session, board, lambda kind: adapter)
+
+    assert (summary.boards_failed, summary.postings_upserted) == (0, 1)
+    assert session.exec(select(JobPosting)).one().title == "First"
+
+
+def test_non_http_apply_url_is_not_stored(session, board):
+    urls = ["javascript:alert(1)", "data:text/html,x", "/apply/1", "", None, "HTTPS://acme.example/1"]
+    adapter = FakeAdapter(postings=[_raw(external_id=str(n), url=url) for n, url in enumerate(urls)])
+
+    summary = inventory.poll_board(session, board, lambda kind: adapter)
+
+    assert (summary.postings_upserted, summary.postings_skipped) == (1, 5)
+    assert session.exec(select(JobPosting)).one().apply_url == "HTTPS://acme.example/1"
