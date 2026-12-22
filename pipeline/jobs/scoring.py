@@ -10,6 +10,9 @@ Design decisions:
   fit_score=0/fit_reason="filtered: ..." directly, at zero LLM cost. An unset/empty JobsProfile
   (the user hasn't configured targeting yet) means every check is a no-op, so everything reaches
   the model — the model does all the work until the user states a preference.
+- A posting that matches an enabled saved search skips the target-role check: the owner asked for
+  it by name, so a title outside the profile's roles is for the model to judge. Exclusions and the
+  location/remote preference still apply.
 - score_new() otherwise mirrors pipeline.triage.triage_items()'s map-stage shape: real posting ids
   are hidden behind per-run aliases (mirrors triage.assign_aliases()), postings are sent through
   client.messages.parse() BATCH_SIZE at a time (mirrors triage.batches()), and a batch's score/
@@ -42,7 +45,9 @@ from pydantic import BaseModel, ConfigDict, ValidationError, field_validator
 from sqlmodel import col, select
 
 from pipeline import db
-from pipeline.db import JobBoard, JobCompany, JobPosting, JobSearchMatch, JobsProfile
+from pipeline.db import (
+    JobBoard, JobCompany, JobPosting, JobSavedSearch, JobSearchMatch, JobsProfile,
+)
 from pipeline.health import llm_settings
 from pipeline.jobs import jobs_settings, normalize_title
 from pipeline.triage import TriageConfigError, batches, make_client, sanitize_text
@@ -172,7 +177,9 @@ def _location_matches(
     )
 
 
-def prefilter(posting: JobPosting, company: JobCompany, profile: JobsProfile) -> Optional[str]:
+def prefilter(
+    posting: JobPosting, company: JobCompany, profile: JobsProfile, *, check_role: bool = True
+) -> Optional[str]:
     """
     Checks `posting` against `profile`'s targeting, before any model call.
 
@@ -181,6 +188,7 @@ def prefilter(posting: JobPosting, company: JobCompany, profile: JobsProfile) ->
         company: The posting's company (for target_exclusions matching).
         profile: The user's JobsProfile; its JSON-string list columns are parsed here (malformed
             or empty means "no constraint" for that dimension, never "reject everything").
+        check_role: False leaves the title unchecked, for a posting a saved search asked for.
 
     Returns:
         A short rejection reason ("filtered: excluded company", "filtered: no target role match",
@@ -191,7 +199,7 @@ def prefilter(posting: JobPosting, company: JobCompany, profile: JobsProfile) ->
     if _company_excluded(company.name, _parse_list(profile.target_exclusions)):
         return "filtered: excluded company"
 
-    if not _role_matches(posting.title, _parse_list(profile.target_roles)):
+    if check_role and not _role_matches(posting.title, _parse_list(profile.target_roles)):
         return "filtered: no target role match"
 
     if not _location_matches(
@@ -241,6 +249,16 @@ def _unscored_candidates(session: "db.Session") -> list[_ScoreCandidate]:
         if company is not None:
             candidates.append((posting, company))
     return candidates
+
+
+def _saved_search_posting_ids(session: "db.Session") -> set[int]:
+    """Ids of the postings that match an enabled saved search. Disabled searches keep their match
+    rows, so those have to be left out here."""
+    return set(session.exec(
+        select(JobSearchMatch.posting_id)
+        .join(JobSavedSearch, col(JobSavedSearch.id) == JobSearchMatch.search_id)
+        .where(col(JobSavedSearch.enabled).is_(True))
+    ))
 
 
 def _assign_aliases(candidates: Sequence[_ScoreCandidate]) -> list[_AliasedCandidate]:
@@ -372,9 +390,10 @@ def score_new(
     if not candidates:
         return summary
 
+    wanted_ids = _saved_search_posting_ids(session)
     to_score: list[_ScoreCandidate] = []
     for posting, company in candidates:
-        reason = prefilter(posting, company, profile)
+        reason = prefilter(posting, company, profile, check_role=posting.id not in wanted_ids)
         if reason is not None:
             posting.fit_score = 0
             posting.fit_reason = reason
