@@ -5,6 +5,7 @@ pattern. resolve_fn/research_fn/get_adapter_fn are injected fakes — no real ne
 pipeline.jobs.resolve/research/ats calls.
 """
 import sys
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -197,6 +198,79 @@ def test_resolve_pending_isolates_research_fn_exception(session, monkeypatch):
     assert session.exec(select(JobBoard)).all() == []
 
 
+def _hit(board_id):
+    return ResolveResult(ats_kind="greenhouse", board_id=board_id, resolved_by="pattern", confidence=1.0)
+
+
+def test_resolve_duplicate_board_does_not_abort_run(session, monkeypatch):
+    monkeypatch.setattr(inventory, "jobs_settings", _settings)
+    owner = _company(session, name="Acme Corp")
+    _board(session, owner.id, board_id="acme")
+    duplicate = _company(session, name="Acme Labs", domain="acmelabs.com")
+    later = _company(session, name="Beta Inc", domain="beta.com")
+
+    summary = inventory.resolve_pending(
+        session,
+        resolve_fn=lambda c: _hit("acme" if c.name == "Acme Labs" else "beta"),
+        research_fn=lambda n, d: (None, ""),
+    )
+
+    assert (summary.resolved, summary.skipped, summary.failed) == (1, 1, 0)
+    owners = {board.board_id: board.company_id for board in session.exec(select(JobBoard)).all()}
+    assert owners == {"acme": owner.id, "beta": later.id}
+    assert session.get(JobCompany, duplicate.id).resolve_attempts == 1
+
+
+def test_resolve_skips_company_attempted_recently(session, monkeypatch):
+    monkeypatch.setattr(inventory, "jobs_settings", _settings)
+    company = _company(session)
+    calls = []
+
+    def resolve_fn(company):
+        calls.append(company.id)
+
+    for _ in range(2):
+        inventory.resolve_pending(session, resolve_fn=resolve_fn, research_fn=lambda n, d: (None, ""))
+
+    assert calls == [company.id]
+    refreshed = session.get(JobCompany, company.id)
+    assert refreshed.resolve_attempts == 1
+    assert refreshed.resolve_attempted_at is not None
+
+
+def test_resolve_retries_company_after_retry_window(session, monkeypatch):
+    monkeypatch.setattr(inventory, "jobs_settings", lambda: _settings(resolve_retry_days=7))
+    company = _company(session)
+    company.resolve_attempts = 1
+    company.resolve_attempted_at = utcnow() - timedelta(days=8)
+    session.add(company)
+    session.commit()
+
+    summary = inventory.resolve_pending(
+        session, resolve_fn=lambda c: _hit("acme"), research_fn=lambda n, d: (None, "")
+    )
+
+    assert summary.resolved == 1
+    assert session.get(JobCompany, company.id).resolve_attempts == 2
+
+
+def test_cap_skipped_company_is_not_stamped(session, monkeypatch):
+    monkeypatch.setattr(inventory, "jobs_settings", lambda: _settings(max_llm_resolves_per_run=1))
+    _company(session, name="Acme Corp")
+    _company(session, name="Beta Inc", domain="beta.com")
+    researched = []
+
+    def research_fn(name, domain):
+        researched.append(name)
+        return None, ""
+
+    for _ in range(2):
+        inventory.resolve_pending(session, resolve_fn=lambda c: None, research_fn=research_fn)
+
+    assert sorted(researched) == ["Acme Corp", "Beta Inc"]
+    assert [c.resolve_attempts for c in session.exec(select(JobCompany)).all()] == [1, 1]
+
+
 # --------------------------------------------------------------------------------------------
 # poll_all()
 # --------------------------------------------------------------------------------------------
@@ -348,3 +422,33 @@ def test_poll_all_isolates_one_board_failure_from_another(session, monkeypatch):
     assert session.get(JobBoard, good_board.id).last_error is None
     posting = session.exec(select(JobPosting).where(JobPosting.board_id == good_board.id)).one()
     assert posting.external_id == "1"
+
+
+def test_poll_all_skips_muted_company_boards(session, monkeypatch):
+    monkeypatch.setattr(inventory, "jobs_settings", _settings)
+    muted = _company(session, name="Muted Co", status="muted")
+    _board(session, muted.id, board_id="muted")
+    active = _company(session, name="Good Co", domain="good.com")
+    _board(session, active.id, board_id="good")
+    adapter = FakeAdapter()
+
+    summary = inventory.poll_all(session, get_adapter_fn=lambda kind: adapter)
+
+    assert adapter.calls == ["good"]
+    assert (summary.boards_polled, summary.boards_failed) == (1, 0)
+
+
+def test_poll_board_upserts_one_board(session, monkeypatch):
+    monkeypatch.setattr(inventory, "jobs_settings", _settings)
+    company = _company(session)
+    board = _board(session, company.id)
+    _board(session, company.id, board_id="other")
+    raw = RawPosting(external_id="1", title="Engineer", url="https://acme.example/apply/1")
+    adapter = FakeAdapter(postings=[raw])
+
+    summary = inventory.poll_board(session, board, lambda kind: adapter)
+
+    assert adapter.calls == ["acme"]
+    assert (summary.boards_polled, summary.postings_upserted) == (1, 1)
+    assert session.exec(select(JobPosting)).one().board_id == board.id
+    assert session.get(JobBoard, board.id).last_polled_at is not None
