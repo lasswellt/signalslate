@@ -7,6 +7,9 @@ rather than a guess.
 
 country is always an ISO 3166 alpha-2 code. region is filled only for US states and Canadian
 provinces (postal abbreviations), because GeoNames' admin1 codes elsewhere are opaque numbers.
+
+A country is a single point only when it shares its name with one of its cities (Singapore, Hong
+Kong, Luxembourg). Named alone, such a country resolves to that city; any other has no coordinates.
 """
 import gzip
 import math
@@ -156,6 +159,17 @@ def _cities(key: str) -> list[_City]:
     return _index().get(_CITY_ALIASES.get(key, key), [])
 
 
+@lru_cache(maxsize=1)
+def _namesake_cities() -> dict[str, _City]:
+    """Country code to the city that shares the country's name, for the countries that have one."""
+    found = {}
+    for name, country in _COUNTRIES.items():
+        city = next((c for c in _cities(name) if c.country == country), None)
+        if city:
+            found[country] = city
+    return found
+
+
 def _place_from_city(city: _City) -> Place:
     region = None
     if city.country == "US":
@@ -249,7 +263,14 @@ def _parse_parts(parts: list[str]) -> list[Place]:
             places.append(Place(part, first_reading.region, first_reading.country))
     # "US - Austin, TX" names one place; the bare country only repeats what the city says.
     detailed = {p.country for p in places if p.city or p.region}
-    return [p for p in places if p.city or p.region or p.country not in detailed]
+    places = [p for p in places if p.city or p.region or p.country not in detailed]
+    # Only now, so that "Luxembourg - Esch-sur-Alzette" does not also name Luxembourg City.
+    namesakes = _namesake_cities()
+    return [
+        _place_from_city(namesakes[p.country])
+        if p.country in namesakes and not (p.city or p.region) else p
+        for p in places
+    ]
 
 
 def parse_location(text: Optional[str]) -> ParsedLocation:
