@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, Literal, Optional, Union
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from pipeline.jobs import slug_candidates
 from pipeline.jobs.geo import haversine_km
@@ -46,7 +46,11 @@ class JobSearchLocation(BaseModel):
 
 class JobSearchFilters(BaseModel):
     """One saved search's filters. Unknown keys are rejected so a typo cannot silently widen a
-    search."""
+    search.
+
+    Company filters read the stored company profile. During the sweep a catalog board that is not
+    yet a company has no company data, so they see unknown values: yc_only never promotes a board,
+    and the others promote only when include_unknown_company is true."""
     model_config = ConfigDict(extra="forbid")
 
     title_any: list[_Text] = Field(default=[], max_length=_MAX_ENTRIES)
@@ -70,12 +74,29 @@ class JobSearchFilters(BaseModel):
     companies_none: list[_Text] = Field(default=[], max_length=_MAX_ENTRIES)
     ats_kinds: list[_Text] = Field(default=[], max_length=_MAX_ENTRIES)
     min_fit_score: Optional[int] = Field(default=None, ge=0, le=100)
+    industries_any: list[_Text] = Field(default=[], max_length=_MAX_ENTRIES)
+    headcount_min: Optional[int] = Field(default=None, ge=0, le=10_000_000)
+    headcount_max: Optional[int] = Field(default=None, ge=0, le=10_000_000)
+    company_public: Optional[bool] = None
+    yc_only: bool = False
+    founded_after: Optional[int] = Field(
+        default=None, ge=1800, le=2100,
+        description="Inclusive: keeps companies founded in this year or later.",
+    )
+    include_unknown_company: bool = True
+
+    @model_validator(mode="after")
+    def _headcount_range_is_ordered(self) -> "JobSearchFilters":
+        low, high = self.headcount_min, self.headcount_max
+        if low is not None and high is not None and low > high:
+            raise ValueError("headcount_min must not exceed headcount_max")
+        return self
 
 
 @dataclass
 class PostingView:
-    """What the matcher reads. Names follow JobPosting's columns; company_name and ats_kind come
-    from the board the posting belongs to."""
+    """What the matcher reads. Names follow JobPosting's columns; ats_kind comes from the board the
+    posting belongs to and the company_* fields from that board's company."""
     title: str
     company_name: Optional[str] = None
     ats_kind: Optional[str] = None
@@ -95,6 +116,11 @@ class PostingView:
     posted_at: Optional[datetime] = None
     first_seen: Optional[datetime] = None
     fit_score: Optional[int] = None
+    company_industry: Optional[str] = None
+    company_headcount: Optional[int] = None
+    company_founded_year: Optional[int] = None
+    company_is_public: Optional[bool] = None
+    company_yc_batch: Optional[str] = None
 
 
 def _squash(value: str) -> str:
@@ -231,6 +257,49 @@ def _check_salary(view: PostingView, filters: JobSearchFilters) -> Optional[str]
     return None if top >= filters.salary_min else "salary_min"
 
 
+def _check_company(view: PostingView, filters: JobSearchFilters) -> Optional[str]:
+    """The name of the first failing company filter, or None."""
+    unknown_ok = filters.include_unknown_company
+
+    industries = [term.strip().casefold() for term in _terms(filters.industries_any)]
+    if industries:
+        industry = view.company_industry
+        if industry is None:
+            if not unknown_ok:
+                return "industries_any"
+        elif not any(term in industry.casefold() for term in industries):
+            return "industries_any"
+
+    low, high = filters.headcount_min, filters.headcount_max
+    if low is not None or high is not None:
+        count = view.company_headcount
+        if count is None:
+            if not unknown_ok:
+                return "headcount"
+        elif (low is not None and count < low) or (high is not None and count > high):
+            return "headcount"
+
+    listed = view.company_is_public
+    # Listed companies are the well-documented ones, so for "not public" unknown means not listed.
+    if filters.company_public is False and listed is True:
+        return "company_public"
+    if filters.company_public is True and not (listed or (listed is None and unknown_ok)):
+        return "company_public"
+
+    # A YC batch is positive evidence; its absence is the answer, not an unknown.
+    if filters.yc_only and not view.company_yc_batch:
+        return "yc_only"
+
+    if filters.founded_after is not None:
+        year = view.company_founded_year
+        if year is None:
+            if not unknown_ok:
+                return "founded_after"
+        elif year < filters.founded_after:
+            return "founded_after"
+    return None
+
+
 def _naive_utc(value: datetime) -> datetime:
     """SQLite returns naive UTC while fresh ATS results may carry an offset."""
     if value.tzinfo is None:
@@ -288,6 +357,10 @@ def posting_matches(
 
         if company_key(view.company_name) in {company_key(n) for n in filters.companies_none}:
             return False, "companies_none"
+
+    failed = _check_company(view, filters)
+    if failed:
+        return False, failed
 
     if filters.ats_kinds and (view.ats_kind or "").lower() not in {
         kind.lower() for kind in filters.ats_kinds

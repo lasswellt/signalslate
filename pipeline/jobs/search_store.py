@@ -69,9 +69,18 @@ def _view(posting: JobPosting, board: JobBoard, company: JobCompany) -> PostingV
     values = {
         field.name: getattr(posting, field.name)
         for field in fields(PostingView)
-        if field.name not in ("company_name", "ats_kind")
+        if field.name != "ats_kind" and not field.name.startswith("company_")
     }
-    return PostingView(company_name=company.name, ats_kind=board.ats_kind, **values)
+    return PostingView(
+        company_name=company.name,
+        ats_kind=board.ats_kind,
+        company_industry=company.industry,
+        company_headcount=company.headcount,
+        company_founded_year=company.founded_year,
+        company_is_public=company.is_public,
+        company_yc_batch=company.yc_batch,
+        **values,
+    )
 
 
 def _sync(session: Session, search: JobSavedSearch, rows, now: datetime, summary: JobMatchSummary):
