@@ -608,8 +608,9 @@ values stay visible. The companies list also shows industry, employees and HQ.
 | Hacker News | Stories with at least 5 points that link to the company's own site (the newest 20 are kept) |
 
 Posting stats are recomputed on every daily run for every company that is not muted, without any
-network request. The pay range is the lowest and highest salary among open postings in the most
-common currency. Remote policy needs at least 3 postings that state a workplace type, the share of
+network request. The pay range covers open postings in the most common currency: the lowest and highest salary,
+or the 10th to 90th percentile once ten or more postings state one, so a single mis-parsed
+posting does not set the range. Remote policy needs at least 3 postings that state a workplace type, the share of
 old postings needs at least 5 open postings, and the trend compares with a weekly count at least 3
 weeks older.
 

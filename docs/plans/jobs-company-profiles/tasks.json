@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "jobs-company-profiles",
-  "updated": "2026-12-22T19:51:57Z",
+  "updated": "2026-12-22T19:53:15Z",
   "tasks": [
     {
       "id": "T-001",
@@ -1388,11 +1388,67 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T19:53:15Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'JOBS_PROFILE_COMPANIES_PER_RUN' README.md",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:53:15Z"
+          },
+          {
+            "cmd": "grep -qi 'wikidata' README.md",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:53:15Z"
+          },
+          {
+            "cmd": "grep -qi 'yc-oss' README.md",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:53:15Z"
+          },
+          {
+            "cmd": "grep -q 'Company profiles' CHANGELOG.md",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:53:15Z"
+          },
+          {
+            "cmd": "awk '/^## \\[Unreleased\\]/{f=1;next} /^## \\[/{f=0} f' CHANGELOG.md | grep -qi 'company'",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:53:15Z"
+          },
+          {
+            "cmd": "! grep -q 'Company profiles and company-attribute filters, ghost-job flags' README.md",
+            "exit": 0,
+            "duration_ms": 7,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:53:15Z"
+          },
+          {
+            "cmd": "grep -qi 'ghost-job' README.md",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:53:15Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "README Jobs section: a 'Company profiles' subsection: what is collected and from where (Wikidata: industry, headquarters, founding year, employees with date, exchange and ticker; YC directory via yc-oss: batch, team size, stage; own postings: open jobs, weekly trend, remote policy, pay range, top skills, locations, departments, share of old postings; Hacker News: stories linking to the company's site), how matching works (website first, exact name with a business description second, shown as 'matched by name' and correctable), what is NOT available (funding, ratings, layoffs, H-1B, SEC filings; say none is collected), the four JOBS_PROFILE_* settings with defaults, company filters in saved searches and what 'unknown' means, attribution (Wikidata CC0; yc-oss; HN Algolia API). US English. CHANGELOG under ## [Unreleased]: Added entries for company profiles, company filters, the extra form controls (countries, employment type, ATS, minimum fit).\n\nREVISION (plan review round 1; where this conflicts with the text above, this wins):\n- README currently lists 'Company profiles and company-attribute filters, ghost-job flags and H-1B data' under 'Not covered yet' (about line 601): rewrite that bullet to what is still missing (H-1B, funding, ratings, SEC filings, layoffs).\n- State these limits: a listing with no end date on Wikidata still shows as listed after a delisting; YC data only for companies whose website is known; catalog-promoted companies have no website so they get name-only Wikidata matching and no news; company filters and the catalog sweep (yc_only never follows a new board).\n\nREVISION 2 (plan review round 2; wins over everything above):\n- The rewritten 'Not covered yet' bullet lists: per-posting ghost-job flags (the profile only shows the share of postings older than 90 days), H-1B, funding, ratings, SEC filings, layoffs."
     }
