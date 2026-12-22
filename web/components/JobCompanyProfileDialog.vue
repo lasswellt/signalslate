@@ -363,6 +363,7 @@ const news = computed(() =>
 
 const refreshedText = computed(() => {
   if (profile.value?.refreshed_at) return `Refreshed ${formatDate(profile.value.refreshed_at)}`
+  if (profile.value?.match.method === 'none') return 'No company record is linked.'
   return profile.value?.looked_up ? 'Looked up. No matching company record was found.' : 'Not looked up yet'
 })
 

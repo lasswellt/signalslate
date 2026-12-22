@@ -310,7 +310,8 @@ const $q = useQuasar()
 
 // api/routers/jobs.py resolves boards with these ats_kind values (greenhouse/lever/ashby/workable
 // today); the override select mirrors that fixed set rather than accepting free text.
-const ATS_KIND_OPTIONS = ['greenhouse', 'lever', 'ashby', 'workable']
+// Every system the collector reads, except the generic careers-page reader, which takes a URL.
+const ATS_KIND_OPTIONS = ['greenhouse', 'lever', 'ashby', 'workable', 'workday', 'smartrecruiters', 'rippling', 'recruitee', 'personio', 'bamboohr']
 
 // Companies list
 const companies = ref<CompanyOut[]>([])
