@@ -100,3 +100,13 @@ def test_host_on_two_rows_is_ambiguous():
     assert facts_for(_directory(*rows), "stripe.com") == []
     # A third claimant must not bring the host back.
     assert facts_for(_directory(*rows, _row(name="Third")), "stripe.com") == []
+
+
+def test_page_on_a_shared_site_is_not_indexed_under_that_site():
+    rows = [
+        {"name": "Live Producer", "website": "http://facebook.com/live/producer", "status": "Active"},
+        {"name": "Flexport", "website": "https://www.flexport.com/careers/jobs/", "status": "Active"},
+    ]
+    directory = load_directory(fetch_fn=lambda url, **kwargs: (rows, "ok", None))
+    assert facts_for(directory, "facebook.com") == []
+    assert facts_for(directory, "flexport.com") != []

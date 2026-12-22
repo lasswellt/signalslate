@@ -5,6 +5,7 @@ Names are never matched: hundreds of job boards share a name with an unrelated Y
 missing profile is far cheaper than another company's one. The directory is one large file, so a
 refresh run loads it once and passes it to every company.
 """
+from urllib.parse import urlsplit
 import logging
 from dataclasses import dataclass
 from typing import Any, Callable, Optional
@@ -25,6 +26,24 @@ _CURRENT_HEADCOUNT_STATUSES = ("Active", "Public")
 class YcDirectory:
     """Directory rows keyed by website host. A host that two rows claim is absent."""
     by_host: dict[str, dict]
+
+
+# Some rows give a page on someone else's site as the website (a Facebook page, an AngelList or
+# Crunchbase profile, an App Store link). Indexed by host, such a row would attach a small startup's
+# facts to the platform company itself.
+_SHARED_HOSTS = frozenset({
+    "angel.co", "crunchbase.com", "facebook.com", "m.me", "producthunt.com", "linkedin.com",
+    "twitter.com", "x.com", "github.com", "instagram.com", "youtube.com", "apps.apple.com",
+    "itunes.apple.com", "play.google.com", "medium.com", "notion.so", "linktr.ee", "t.me", "bit.ly",
+})
+
+
+def _is_page_on_shared_site(host: str, website: object) -> bool:
+    if host not in _SHARED_HOSTS or not isinstance(website, str):
+        return False
+    text = website.strip()
+    parts = urlsplit(text if "//" in text else f"//{text}")
+    return bool(parts.path.strip("/") or parts.query)
 
 
 def load_directory(
@@ -51,7 +70,7 @@ def load_directory(
         if not isinstance(row, dict) or not _text(row.get("name")):
             continue
         host = company_host(row.get("website"))
-        if host is None:
+        if host is None or _is_page_on_shared_site(host, row.get("website")):
             continue
         if host in by_host:
             ambiguous.add(host)
