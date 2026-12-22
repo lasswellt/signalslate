@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "jobs-search-core",
-  "updated": "2026-12-22T18:10:59Z",
+  "updated": "2026-12-22T18:12:50Z",
   "tasks": [
     {
       "id": "T-001",
@@ -1224,11 +1224,53 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T18:12:32Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -qE '^def sweep_catalog\\(' pipeline/jobs/sweep.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:12:24Z"
+          },
+          {
+            "cmd": "grep -qE '\"catalog\"' pipeline/jobs/seeds.py",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:12:24Z"
+          },
+          {
+            "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/sweep.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:12:24Z"
+          },
+          {
+            "cmd": "for t in test_matching_board_is_promoted_with_all_postings test_non_matching_board_writes_no_company_board_or_posting test_sweep_respects_budget_and_oldest_first test_three_failures_mark_board_dead test_no_enabled_search_sweeps_nothing test_existing_board_is_linked_not_duplicated test_muted_company_is_not_promoted test_second_sweep_creates_no_duplicates; do venv/bin/python -m pytest tests/test_jobs_sweep.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 7149,
+            "tail": ".                                                                        [100%]\n1 passed, 7 deselected in 0.65s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.66s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.67s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.55s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.53s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.67s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.65s\n.                                                                        [100%]\n1 passed, 7 deselected in 0.69s",
+            "recorded_at": "2026-12-22T18:12:32Z"
+          },
+          {
+            "cmd": "venv/bin/python -m pytest tests/test_jobs_seeds.py -q",
+            "exit": 0,
+            "duration_ms": 574,
+            "tail": "..................                                                       [100%]\n18 passed in 0.38s",
+            "recorded_at": "2026-12-22T18:12:32Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "sweep_catalog(session, budget=None, get_adapter_fn=get_adapter, sleep_fn=...): picks up to JOBS_SWEEP_BOARDS_PER_RUN non-dead, non-promoted catalog rows, never-swept first then oldest last_swept_at; lists postings through the adapter; builds match views with the normalizers; if any posting matches any enabled saved search (ignore_fit=True), promotes: add_company(name, source=catalog) unless the name resolves to a muted company (then the row is marked swept and not promoted), insert JobBoard(resolved_by=catalog) unless one exists for (ats_kind, slug), set promoted_board_id, store all postings through inventory.poll_board (which also records matches, T-028). Otherwise only open_jobs and last_swept_at change and no company, board or posting row is written. Adapter error bumps fail_count; 3 consecutive failures mark dead; a success resets it. sleep_fn(JOBS_SWEEP_DELAY_SECONDS) between boards. With no enabled saved search the sweep does nothing and says so in its summary. Returns SweepSummary. Tests (named in verify): test_matching_board_is_promoted_with_all_postings, test_non_matching_board_writes_no_company_board_or_posting, test_sweep_respects_budget_and_oldest_first, test_three_failures_mark_board_dead, test_no_enabled_search_sweeps_nothing, test_existing_board_is_linked_not_duplicated, test_muted_company_is_not_promoted, test_second_sweep_creates_no_duplicates. Commit after each catalog row, before sleep_fn and before the next fetch, as poll_all does, so the SQLite write lock is never held across network calls (A-4). Greenhouse, Lever and Ashby list_postings return [] for a missing board, so on an empty result call adapter.probe(slug) when the adapter has probe; None counts as a failure toward dead, a hit is a success with 0 jobs (A-3). Clamp the delay before sleeping: a negative or non-finite JOBS_SWEEP_DELAY_SECONDS is treated as 0. Skip catalog kinds with no adapter.",
       "reuse": {
@@ -1285,7 +1327,7 @@
         }
       ],
       "passes": false,
-      "status": "open",
+      "status": "in_progress",
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": null,
@@ -1321,11 +1363,46 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "in_progress",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T18:11:09Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -qE 'JobSearchMatch' pipeline/jobs/scoring.py",
+            "exit": 0,
+            "duration_ms": 3,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:11:05Z"
+          },
+          {
+            "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/jobs/scoring.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:11:05Z"
+          },
+          {
+            "cmd": "for t in test_matched_postings_are_scored_first_under_cap test_single_shared_word_does_not_match_role test_all_role_words_in_title_match; do venv/bin/python -m pytest tests/test_jobs_scoring.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 2721,
+            "tail": ".                                                                        [100%]\n1 passed, 24 deselected in 0.60s\n.                                                                        [100%]\n1 passed, 24 deselected in 0.55s\n.                                                                        [100%]\n1 passed, 24 deselected in 0.54s",
+            "recorded_at": "2026-12-22T18:11:08Z"
+          },
+          {
+            "cmd": "venv/bin/python -m pytest tests/test_jobs_scoring.py -q",
+            "exit": 0,
+            "duration_ms": 1116,
+            "tail": ".........................                                                [100%]\n25 passed in 0.76s",
+            "recorded_at": "2026-12-22T18:11:09Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Research: Risks, scoring backlog. _unscored_candidates orders postings that have a JobSearchMatch row ahead of the rest, newest first, and still honours JOBS_MAX_SCORE_PER_RUN. _role_matches: substring either way, or every token of a target role present in the title (was any single token, scoring.py:126-141). Tests (named in verify) in tests/test_jobs_scoring.py: test_matched_postings_are_scored_first_under_cap, test_single_shared_word_does_not_match_role, test_all_role_words_in_title_match."
     },
@@ -1363,11 +1440,53 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "in_progress",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T18:11:42Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -qE '@router\\.post\\(\"/jobs/searches\"' api/routers/job_search.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:11:35Z"
+          },
+          {
+            "cmd": "grep -qE 'job_search\\.router' api/main.py",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:11:35Z"
+          },
+          {
+            "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" api/routers/job_search.py",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:11:35Z"
+          },
+          {
+            "cmd": "for t in test_create_search_matches_stored_postings_immediately test_update_search_rematches test_delete_search_removes_matches test_results_are_paged_with_total test_invalid_filters_return_422 test_run_now_rematches test_mark_seen_clears_unseen_count test_mutation_without_requested_with_header_is_rejected; do venv/bin/python -m pytest tests/test_api_job_search.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 4909,
+            "tail": "ings.html\n1 passed, 7 deselected, 1 warning in 0.35s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 7 deselected, 1 warning in 0.40s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 7 deselected, 1 warning in 0.41s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 7 deselected, 1 warning in 0.34s",
+            "recorded_at": "2026-12-22T18:11:40Z"
+          },
+          {
+            "cmd": "venv/bin/python -m pytest tests/test_api_security.py -q",
+            "exit": 0,
+            "duration_ms": 1570,
+            "tail": ".........................................................                [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n57 passed, 1 warning in 1.12s",
+            "recorded_at": "2026-12-22T18:11:42Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Routes under /api: GET /jobs/searches (with match and unseen counts), POST /jobs/searches, GET/PUT/DELETE /jobs/searches/{id}, POST /jobs/searches/{id}/run, GET /jobs/searches/{id}/results?page&page_size&sort&unseen (body {items, total, page, page_size}), POST /jobs/searches/{id}/seen. POST and PUT call rematch_search so a new or edited search lists stored matches at once; DELETE uses delete_search so match rows go too. Filters validated with JobSearchFilters; invalid filters give 422. Register in api/main.py, literal paths before parameterized ones. Tests (named in verify): test_create_search_matches_stored_postings_immediately, test_update_search_rematches, test_delete_search_removes_matches, test_results_are_paged_with_total, test_invalid_filters_return_422, test_run_now_rematches, test_mark_seen_clears_unseen_count, test_mutation_without_requested_with_header_is_rejected. Match and unseen counts exclude closed postings (search_store keeps match rows of closed postings so they survive a reopen).",
       "reuse": {
@@ -1420,7 +1539,7 @@
         }
       ],
       "passes": false,
-      "status": "open",
+      "status": "in_progress",
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": null,
@@ -1475,11 +1594,53 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T18:12:50Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -qE '@router\\.get\\(\"/jobs/postings/count\"' api/routers/jobs.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:12:42Z"
+          },
+          {
+            "cmd": "grep -qE '@router\\.get\\(\"/jobs/postings/\\{id\\}\"' api/routers/jobs.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:12:42Z"
+          },
+          {
+            "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" api/routers/jobs.py",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:12:42Z"
+          },
+          {
+            "cmd": "for t in test_postings_limit_and_offset test_postings_count_matches_filters test_posting_detail_includes_description_text test_posting_detail_unknown_id_is_404 test_posting_out_includes_parsed_fields test_rescan_uses_poll_board; do venv/bin/python -m pytest tests/test_api_jobs.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 5892,
+            "tail": ".html\n1 passed, 27 deselected, 1 warning in 0.66s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 27 deselected, 1 warning in 0.60s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 27 deselected, 1 warning in 0.65s\n.                                                                        [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 27 deselected, 1 warning in 0.66s",
+            "recorded_at": "2026-12-22T18:12:48Z"
+          },
+          {
+            "cmd": "venv/bin/python -m pytest tests/test_api_jobs.py -q",
+            "exit": 0,
+            "duration_ms": 2437,
+            "tail": "............................                                             [100%]\n=============================== warnings summary ===============================\nvenv/lib/python3.12/site-packages/starlette/testclient.py:40\n  /home/lasswellt/Projects/signalslate/venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n28 passed, 1 warning in 1.43s",
+            "recorded_at": "2026-12-22T18:12:50Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "GET /jobs/postings gains limit (default 100, max 500) and offset. The total comes from a new GET /jobs/postings/count taking the same filters and returning {total} (a response header would need CORS expose_headers and a different web request helper; plan review F6). Both routes share one filter builder. PostingOut gains posted_at, department, workplace_type, seniority, salary_min, salary_max, salary_currency, city, country, skills. New GET /jobs/postings/{id} returns the same plus description_text. Literal /jobs/postings/count is declared before /jobs/postings/{id}. rescan_company calls inventory.poll_board instead of its own copy (repo review :294). Tests (named in verify) in tests/test_api_jobs.py: test_postings_limit_and_offset, test_postings_count_matches_filters, test_posting_detail_includes_description_text, test_posting_detail_unknown_id_is_404, test_posting_out_includes_parsed_fields, test_rescan_uses_poll_board. Rescan must not raise on a board another company already holds: guard the JobBoard insert against a duplicate (ats_kind, board_id) the way resolve_pending now does, and report it as a normal response."
     },
@@ -1516,11 +1677,53 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "in_progress",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T18:11:16Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -qE 'JobSearchMatch' pipeline/collectors/jobs.py",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:11:13Z"
+          },
+          {
+            "cmd": "! grep -nE \"\\bTODO\\b|NotImplementedError|PLACEHOLDER|\\bFIXME\\b\" pipeline/collectors/jobs.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T18:11:13Z"
+          },
+          {
+            "cmd": "for t in test_new_saved_search_match_is_emitted test_match_from_search_with_notify_off_is_not_emitted test_match_outside_window_is_not_emitted test_high_fit_posting_matched_by_search_is_emitted_once; do venv/bin/python -m pytest tests/test_collector_jobs.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 1914,
+            "tail": ".                                                                        [100%]\n1 passed, 17 deselected in 0.29s\n.                                                                        [100%]\n1 passed, 17 deselected in 0.28s\n.                                                                        [100%]\n1 passed, 17 deselected in 0.27s\n.                                                                        [100%]\n1 passed, 17 deselected in 0.28s",
+            "recorded_at": "2026-12-22T18:11:14Z"
+          },
+          {
+            "cmd": "for t in test_search_matches_are_capped_with_summary_item; do venv/bin/python -m pytest tests/test_collector_jobs.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 481,
+            "tail": ".                                                                        [100%]\n1 passed, 17 deselected in 0.29s",
+            "recorded_at": "2026-12-22T18:11:15Z"
+          },
+          {
+            "cmd": "venv/bin/python -m pytest tests/test_collector_jobs.py tests/test_health.py -q",
+            "exit": 0,
+            "duration_ms": 1456,
+            "tail": "........................................................................ [ 85%]\n............                                                             [100%]\n84 passed in 1.25s",
+            "recorded_at": "2026-12-22T18:11:16Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "collect_jobs adds one item per posting first matched inside the window by a search with notify on, naming the search; a posting already emitted as a high-fit item is not emitted twice. No new source id (docs/solutions/package-tracking.md: adding a source breaks pinned known_sources tests). Tests (named in verify) in tests/test_collector_jobs.py: test_new_saved_search_match_is_emitted, test_match_from_search_with_notify_off_is_not_emitted, test_match_outside_window_is_not_emitted, test_high_fit_posting_matched_by_search_is_emitted_once. At most 10 items per search per digest, newest first, plus one summary item giving the remaining count, so a new broad search cannot flood the digest (A-6). Extra test: test_search_matches_are_capped_with_summary_item."
     },
