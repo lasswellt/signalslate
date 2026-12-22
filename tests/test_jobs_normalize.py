@@ -97,3 +97,13 @@ def test_salary_range_followed_by_bonus_text_is_kept(text, low, high):
 ])
 def test_signing_bonus_alone_is_still_not_pay(text):
     assert parse_salary(text) == ParsedSalary()
+
+
+@pytest.mark.parametrize("text", [
+    "$12,000 annual learning stipend",
+    "$2,000 monthly housing allowance",
+])
+def test_perk_with_a_period_is_not_pay(text):
+    # A period alone does not make a lone amount a salary: the noun after it says what it is.
+    parsed = parse_salary(text)
+    assert (parsed.salary_min, parsed.salary_max) == (None, None)
