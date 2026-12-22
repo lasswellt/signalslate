@@ -3,6 +3,8 @@
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+## [1.5.0] - 2026-12-22
 ### Added
 - Company profiles from Wikidata, the YC directory (yc-oss), stored postings and Hacker News, refreshed by the daily jobs run; `JOBS_PROFILE_COMPANIES_PER_RUN`, `JOBS_PROFILE_REFRESH_DAYS`, `JOBS_PROFILE_DELAY_SECONDS`, `JOBS_PROFILE_SOURCES`
 - Company profile dialog with per-value sources, manual refresh and Wikidata match correction; industry, employees and HQ columns on the companies list

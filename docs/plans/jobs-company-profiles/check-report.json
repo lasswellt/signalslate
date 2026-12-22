@@ -1,0 +1,25 @@
+{
+  "schema": "blitz-check-report/1.0",
+  "result": "CONDITIONAL",
+  "ts": "2026-12-22T21:05:36Z",
+  "ref": "18813cfecc89127e8f452005d490c8569a7b4c6f",
+  "scope": "plan",
+  "plan": "jobs-company-profiles",
+  "filed": [],
+  "rounds": 4,
+  "critic": "LGTM",
+  "gates": {
+    "pytest": "3834 passed, 2 xfailed",
+    "vitest": "596 passed",
+    "typecheck": "exit 0",
+    "verify": "15/15",
+    "holdout": "ok"
+  },
+  "cannot_verify": [
+    "det-21 jscpd not installed",
+    "det-22 gitleaks not installed",
+    "det-23 osv-scanner not installed",
+    "visual appearance of the UI (screenshots timed out)",
+    "live SmartRecruiters and Rippling probe payloads"
+  ]
+}
