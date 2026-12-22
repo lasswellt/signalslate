@@ -29,13 +29,15 @@ Design decisions:
   request forever. A timeout degrades to "no hit", the same shape research_company itself already
   returns on a call failure — it never surfaces as a 5xx.
 - Errors are {code, message} (api.errors.coded), never raw exception text.
-- PUT /jobs/boards/{id} is the manual override: it always sets resolved_by="manual",
+- PUT /jobs/companies/{id}/board (by company) and PUT /jobs/boards/{id} (by board) are the manual
+  override: it always sets resolved_by="manual",
   confidence=1.0 and a fresh verified_at, on the theory that a human confirming a board by hand is
   the most trustworthy signal available.
 """
 import concurrent.futures
 import json
 import logging
+import re
 from datetime import timedelta
 from typing import Annotated, Any, Literal, Optional
 
@@ -401,21 +403,42 @@ def _check_override(body: BoardOverrideBody) -> tuple[str, str]:
         raise coded(422, "unknown_ats_kind", "Not a job board system this collector reads")
     if not board_id:
         raise coded(422, "invalid_board_id", "The board id is empty")
-    if kind == "workday" and not all(part.strip() for part in (board_id.split("|") + ["", ""])[:3]):
-        # A bare slug would be stored, polled, and read as a board with no jobs.
-        raise coded(422, "invalid_board_id", "A Workday board id has three parts: tenant|wdN|site")
+    if kind == "workday":
+        parts = [part.strip() for part in board_id.split("|")]
+        if len(parts) != 3 or not all(parts) or not re.fullmatch(r"wd\d+", parts[1]):
+            # Anything else would be stored, polled, and read as a board with no jobs.
+            raise coded(422, "invalid_board_id", "A Workday board id has three parts: tenant|wdN|site")
+        board_id = "|".join(parts)
     return kind, board_id
 
 
 def _store_override(session: Any, row: JobBoard, body: BoardOverrideBody) -> BoardOut:
-    row.ats_kind, row.board_id = _check_override(body)
+    kind, board_id = _check_override(body)
+    holder = session.exec(
+        select(JobBoard).where(JobBoard.ats_kind == kind, JobBoard.board_id == board_id)
+    ).first()
+    if holder is not None and holder.id != row.id:
+        whose = "This company" if holder.company_id == row.company_id else "Another company"
+        raise coded(409, "board_taken", f"{whose} already follows this board")
+    if row.id is not None and (row.ats_kind, row.board_id) != (kind, board_id):
+        # The row now points at a different board: the old one's error and jobs are not its own.
+        # Without this they would stay open under the new system's name until three polls missed them.
+        now = utcnow()
+        row.last_error = None
+        row.last_polled_at = None
+        for posting in session.exec(
+            select(JobPosting).where(JobPosting.board_id == row.id, col(JobPosting.closed_at).is_(None))
+        ):
+            posting.closed_at = now
+            session.add(posting)
+    row.ats_kind, row.board_id = kind, board_id
     row.resolved_by = "manual"
     row.confidence = 1.0
     row.verified_at = utcnow()
     session.add(row)
     try:
         session.commit()
-    except IntegrityError:
+    except IntegrityError:  # another request took the board between the check and the commit
         session.rollback()
         raise coded(409, "board_taken", "Another company already follows this board") from None
     session.refresh(row)

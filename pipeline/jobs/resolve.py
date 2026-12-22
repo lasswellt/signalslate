@@ -49,11 +49,11 @@ from pipeline.jobs.ats import get_adapter, match_any_url
 _HTTP_TIMEOUT = 10
 _USER_AGENT = "SignalSlate JobsCollector/1.0 (+https://github.com/lasswellt/signalslate)"
 
+_log = logging.getLogger(__name__)
+
 # The only ATS kinds whose probe() accepts a bare guessed slug (research doc "Resolution steps").
 # workday needs tenant|wdN|site, bamboohr/recruitee/personio need more than a slug, jsonld has no
 # slug concept (its board_id is a careers-page URL).
-_log = logging.getLogger(__name__)
-
 _SLUG_PROBE_KINDS = ("greenhouse", "lever", "ashby", "workable", "smartrecruiters", "rippling")
 _MAX_SLUG_PROBES = 15
 
