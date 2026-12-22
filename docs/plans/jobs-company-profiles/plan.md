@@ -4,7 +4,7 @@
 A fact table is the source of truth; a few columns on `JobCompany` are a denormalized copy for lists and filters.
 
 - `JobCompanyFact(company_id, field, value JSON, source, source_url, as_of, fetched_at)`, unique per (company, field, source). Each source replaces its own facts wholesale, so a value a source stops stating disappears.
-- `facts.merged_profile` picks one value per field by a fixed source order (Wikidata before YC), except employee count, where the most recent effective date wins. Losing values are returned as alternatives.
+- `facts.merged_profile` picks one value per field by a fixed source order (Wikidata before YC), except employee count, where the most recent dated value wins and an undated YC value counts as current. The industry column used for filtering is the union of all sources. Losing values are returned as alternatives.
 - `facts.apply_profile` copies the chosen values to `JobCompany.industry, hq, headcount, founded_year, is_public, ticker, yc_batch, description`. Saved-search matching reads those columns through `PostingView`, so it stays a pure Python check with no joins to the fact table.
 - Sources live in `pipeline/jobs/company/`: `wikidata.py` (entity by website via SPARQL `VALUES`, else strict name search), `yc.py` (one directory download per run), `derived.py` (aggregates over stored open postings plus weekly `JobCompanyStat` snapshots), `news.py` (Hacker News stories whose URL host is the company's domain).
 - `refresh.py` runs derived stats for all companies, then network sources for a budgeted, oldest-first slice, committing per company. The scheduler runs it after scoring and before rematch.
@@ -39,14 +39,16 @@ Tradeoffs chosen:
 | O7 e2e + docs | | | | | | | | T-013 | T-014 |
 
 ## Risks
-- **Wrong entity.** Name matching can attach another company's facts. Mitigation: exact label plus business description, exactly one candidate, website cross-check, flagged in the UI, removable; removal clears facts and columns (T-003, T-007, T-009, T-013).
+- **Wrong entity.** Name matching can attach another company's facts. Mitigation: exact label plus business description, exactly one candidate, website cross-check against any listed site, flagged in the profile and the list, removable; removing or changing the entity clears its facts before anything is fetched (T-003, T-007, T-009, T-011, T-013). YC is matched by website host only: review found 809 catalog boards sharing a name with an unrelated YC company.
+- **Outage read as no match.** A failed lookup is a distinct result and changes nothing (T-003, T-007, T-013).
+- **Ended listings.** Statements with a past end date are ignored for listings and headquarters (T-003).
 - **Stale or absent employee counts.** Wikidata values are often years old. Mitigation: the as-of date is stored and shown; the most recent source wins.
 - **Source availability.** Wikidata SPARQL and the 11 MB YC directory can time out. Mitigation: each source fails alone; a failed fetch leaves existing facts; the directory loads once per run.
 - **SPARQL injection.** The domain is interpolated into a query. Mitigation: strict character check before use (T-003).
 - **Untrusted text in the UI.** Titles and descriptions come from outside. Mitigation: text rendering only, http(s)-only links, capped lengths (T-006, T-010).
 - **Migration.** New columns on an existing table. Mitigation: all nullable, no index, migration test (T-001).
 - **Catalog companies have no domain**, so they get name matching only and no news. Accepted; noted in the README.
-- **Live shapes.** Wikidata, yc-oss and HN shapes were probed on 2026-12-22 and are quoted in task notes; the listed-company case (P414/P249) was not probed and is built from the documented statement shape.
+- **Live shapes.** Wikidata, yc-oss and HN shapes were probed on 2026-12-22 and are quoted in task notes; the listed-company case was probed by the reviewer (Slack, Twitter and Apple carry ended listings with P582).
 - Plan-defaults history: no reasons recorded. `tasks.sh risk`: deep (41 files, fan-in on `pipeline/jobs/search.py`).
 
 ## Solutions consulted
