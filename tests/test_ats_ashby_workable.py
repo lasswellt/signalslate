@@ -107,39 +107,80 @@ def test_ashby_probe_raises_on_unavailable(monkeypatch, sleeps):
 # --- ashby: list_postings ------------------------------------------------------------------
 
 
+def ashby_job(**overrides):
+    """One job in the shape Ashby's posting API returns (it has no "description" key)."""
+    job = {
+        "id": "job-1",
+        "title": "Engineer",
+        "department": "Engineering",
+        "team": "Platform",
+        "employmentType": "FullTime",
+        "location": "San Francisco",
+        "publishedAt": "2026-09-01T00:00:00.000+00:00",
+        "isListed": True,
+        "isRemote": True,
+        "workplaceType": "Hybrid",
+        "jobUrl": "https://jobs.ashbyhq.com/acme/job-1",
+        "applyUrl": "https://jobs.ashbyhq.com/acme/job-1/application",
+        "descriptionHtml": "<p>Do stuff</p>",
+        "descriptionPlain": "Do stuff",
+        "compensation": {
+            "compensationTierSummary": "$120K - $150K \u2022 Offers Equity",
+            "scrapeableCompensationSalarySummary": "$120K - $150K",
+        },
+    }
+    job.update(overrides)
+    return job
+
+
+def ashby_posting(monkeypatch, job):
+    """The single RawPosting list_postings() maps job to."""
+    route(monkeypatch, sequence(FakeResponse(json_data={"apiVersion": "1", "jobs": [job]})))
+    [posting] = ashby.adapter.list_postings("acme")
+    return posting
+
+
 def test_ashby_list_postings_maps_fields(monkeypatch, sleeps):
-    route(
-        monkeypatch,
-        sequence(
-            FakeResponse(
-                json_data={
-                    "name": "Acme Inc",
-                    "jobs": [
-                        {
-                            "id": "job-1",
-                            "title": "Engineer",
-                            "jobUrl": "https://jobs.ashbyhq.com/acme/job-1",
-                            "location": "Remote",
-                            "description": "<p>Do stuff</p>",
-                            "publishedAt": "2026-09-01T00:00:00Z",
-                            "isListed": True,
-                        }
-                    ],
-                }
-            )
-        ),
+    assert ashby_posting(monkeypatch, ashby_job()) == ats.RawPosting(
+        external_id="job-1",
+        title="Engineer",
+        url="https://jobs.ashbyhq.com/acme/job-1",
+        description="Do stuff",
+        location="San Francisco",
+        remote=True,
+        comp_text="$120K - $150K \u2022 Offers Equity",
+        posted_at="2026-09-01T00:00:00.000+00:00",
+        department="Engineering",
+        workplace_type="Hybrid",
+        employment_type="FullTime",
     )
-    postings = ashby.adapter.list_postings("acme")
-    assert postings == [
-        ats.RawPosting(
-            external_id="job-1",
-            title="Engineer",
-            url="https://jobs.ashbyhq.com/acme/job-1",
-            description="<p>Do stuff</p>",
-            location="Remote",
-            posted_at="2026-09-01T00:00:00Z",
-        )
-    ]
+
+
+def test_ashby_description_from_description_plain(monkeypatch, sleeps):
+    assert ashby_posting(monkeypatch, ashby_job()).description == "Do stuff"
+
+
+def test_ashby_description_falls_back_to_html(monkeypatch, sleeps):
+    job = ashby_job()
+    del job["descriptionPlain"]
+    assert ashby_posting(monkeypatch, job).description == "<p>Do stuff</p>"
+
+
+def test_ashby_workplace_employment_department(monkeypatch, sleeps):
+    posting = ashby_posting(monkeypatch, ashby_job(department=None))
+    assert posting.workplace_type == "Hybrid"
+    assert posting.employment_type == "FullTime"
+    assert posting.department == "Platform"
+
+
+def test_ashby_comp_text_from_compensation_summary(monkeypatch, sleeps):
+    job = ashby_job(
+        compensation={
+            "compensationTierSummary": None,
+            "scrapeableCompensationSalarySummary": "$120K - $150K",
+        }
+    )
+    assert ashby_posting(monkeypatch, job).comp_text == "$120K - $150K"
 
 
 def test_ashby_list_postings_skips_unlisted_jobs(monkeypatch, sleeps):
