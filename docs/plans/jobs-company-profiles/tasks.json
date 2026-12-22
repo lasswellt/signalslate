@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "jobs-company-profiles",
-  "updated": "2026-12-22T19:37:13Z",
+  "updated": "2026-12-22T19:43:12Z",
   "tasks": [
     {
       "id": "T-001",
@@ -598,11 +598,60 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-22T19:43:12Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "for t in test_never_refreshed_then_oldest_within_a_group test_followed_companies_always_before_catalog_companies test_limit_zero_still_derives_but_makes_no_request test_recently_refreshed_company_is_skipped test_one_failing_company_does_not_stop_the_next test_failed_company_is_retried_next_day_not_next_week test_manual_match_uses_the_stored_entity test_match_none_skips_wikidata_but_keeps_other_sources test_yc_directory_is_loaded_once_per_run test_disabled_source_is_not_called test_columns_are_applied_after_refresh test_scheduled_run_refreshes_profiles_before_rematch test_lookup_failure_keeps_existing_match_and_facts test_changed_entity_drops_old_facts_even_if_fetch_fails test_rejected_name_match_is_cleared test_yc_uses_company_host_and_never_a_name_matched_website test_no_match_clears_wikidata_facts_and_columns test_removed_manual_match_drops_yc_facts_even_when_yc_is_down test_failed_company_is_due_next_day_even_if_the_job_starts_earlier; do venv/bin/python -m pytest tests/test_jobs_company_refresh.py -q -k \"$t\" || exit 1; done",
+            "exit": 0,
+            "duration_ms": 17844,
+            "tail": "                                       [100%]\n1 passed, 28 deselected in 0.65s\n.                                                                        [100%]\n1 passed, 28 deselected in 0.66s\n.                                                                        [100%]\n1 passed, 28 deselected in 0.61s\n.                                                                        [100%]\n1 passed, 28 deselected in 0.69s\n..                                                                       [100%]\n2 passed, 27 deselected in 0.66s\n.                                                                        [100%]\n1 passed, 28 deselected in 0.65s\n.                                                                        [100%]\n1 passed, 28 deselected in 0.65s\n.                                                                        [100%]\n1 passed, 28 deselected in 0.65s\n...                                                                      [100%]\n3 passed, 26 deselected in 0.66s\n.                                                                        [100%]\n1 passed, 28 deselected in 0.66s\n.                                                                        [100%]\n1 passed, 28 deselected in 0.61s\n..                                                                       [100%]\n2 passed, 27 deselected in 0.66s\n.                                                                        [100%]\n1 passed, 28 deselected in 0.67s\n.                                                                        [100%]\n1 passed, 28 deselected in 0.65s\n.                                                                        [100%]\n1 passed, 28 deselected in 0.66s\n.                                                                        [100%]\n1 passed, 28 deselected in 0.65s\n..                                                                       [100%]\n2 passed, 27 deselected in 0.66s\n.                                                                        [100%]\n1 passed, 28 deselected in 0.65s",
+            "recorded_at": "2026-12-22T19:43:11Z"
+          },
+          {
+            "cmd": "grep -qE '^def refresh_profiles\\(' pipeline/jobs/company/refresh.py",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:43:11Z"
+          },
+          {
+            "cmd": "grep -qE '^def refresh_company\\(' pipeline/jobs/company/refresh.py",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:43:11Z"
+          },
+          {
+            "cmd": "grep -q 'refresh_profiles' api/scheduler.py",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:43:11Z"
+          },
+          {
+            "cmd": "venv/bin/python -m pytest tests/test_scheduler_jobs.py -q",
+            "exit": 0,
+            "duration_ms": 958,
+            "tail": "..............                                                           [100%]\n14 passed in 0.68s",
+            "recorded_at": "2026-12-22T19:43:12Z"
+          },
+          {
+            "cmd": "test -f pipeline/jobs/company/refresh.py && ! grep -nE \"TODO|NotImplementedError|PLACEHOLDER|FIXME\" pipeline/jobs/company/refresh.py",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-22T19:43:12Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "refresh_profiles(session, *, limit=None, now=None, fetch_fn=fetch_json, sleep_fn=time.sleep) -> ProfileRefreshSummary(derived_companies, companies_refreshed, companies_failed, facts_written, news_added). Settings from jobs_settings() (profile_companies_per_run, profile_refresh_days, profile_delay_seconds, profile_sources); limit overrides the per-run count.\nOrder: 1. derived.derive_all, commit. 2. Pick companies: status active, profile_refreshed_at NULL or older than refresh_days; order: never refreshed first, then oldest stamp; within that, source != 'catalog' before 'catalog'; then id. Take `limit`. limit 0 -> stop here (no request of any kind). 3. If 'yc' is enabled and at least one company was picked, yc.load_directory once; None -> yc is skipped this run, the others continue. 4. Per company call refresh_company; sleep_fn(delay) between companies, not after the last.\nrefresh_company(session, company, *, sources, yc_directory, now, fetch_fn) -> (facts_written, news_added): \n- wikidata (if enabled and profile_match != 'none'): profile_match == 'manual' with wikidata_id -> use that entity (method stays 'manual'); else find_entity(name, domain): a match sets wikidata_id and profile_match ('domain'|'name'); no match clears wikidata_id, sets profile_match None, and removes the company's wikidata facts. fetch_facts None (request failed) leaves existing wikidata facts alone.\n- yc (if enabled and directory loaded): replace_source(..., 'yc', facts_for(...)).\n- hn (if enabled): fetch_news(domain); a list -> store_news.\n- then facts.apply_profile, stamp profile_refreshed_at = now, commit.\n- Any exception: rollback, re-read the company, stamp profile_refreshed_at (a broken company must not be retried every run), commit, count failed, log the exception class name only.\napi/scheduler.py: add the step (\"profiles\", refresh_profiles) between \"score\" and \"rematch\" in _run_jobs_scheduled (rematch must see the new company attributes); update the docstring's step order. Add the scheduler test to tests/test_jobs_company_refresh.py (see tests/test_scheduler_jobs.py for how the steps are stubbed and ordered).\n\nREVISION (plan review round 1; where this conflicts with the text above, this wins):\n- Pick order, replacing the one above: followed companies (source != 'catalog') first; within each group never-refreshed first, then oldest stamp, then id. Followed companies must not starve when many catalog companies are promoted.\n- Wikidata step: EntityLookup status 'failed' -> change NOTHING about the match or the wikidata facts (count it as a failure for the stamp rule below). 'none' -> clear wikidata_id and profile_match and delete the company's wikidata facts. 'match' -> if the qid differs from the stored wikidata_id, FIRST delete the company's wikidata facts and apply_profile (old entity's values must not survive under the new id, even if the fetch then fails), then set wikidata_id/profile_match, then fetch_facts. fetch_facts REJECTED -> clear the match and facts as for 'none'. fetch_facts None -> keep what is there.\n- Manual match (profile_match 'manual'): same fetch path, no find_entity.\n- YC host: company_host(company.domain); if the company has no domain, use the Wikidata 'website' fact ONLY when profile_match is 'manual' (never from a name match). No host -> replace_source(..., 'yc', []) so nothing stale remains.\n- Stamp: success -> profile_refreshed_at = now. Any source request failure or exception -> profile_refreshed_at = now - (refresh_days - 1) days, so the company is retried on the next daily run instead of being parked for a week, but not twice in one day.\n- refresh_company returns a small result with failed: bool so the summary counts companies_failed.\n\nREVISION 2 (plan review round 2; wins over everything above):\n- YC clean-up does not depend on the directory: when the company has no usable host (no domain, and no manual match supplying a website), delete its 'yc' facts even if YC is disabled or the directory failed to load. When a manual match is removed or changed on a company without a domain, its yc facts are deleted in the same step as the wikidata facts.\n- 'Due' compares calendar dates (UTC), not timestamps: a company is due when date(profile_refreshed_at) <= date(now) - refresh_days. The failure stamp is now - (refresh_days - 1) days, so a failed company is due on the next calendar day whatever time the job starts.\n\nREVISION 3 (plan review round 3; wins over everything above):\n- tests/test_scheduler_jobs.py test_failing_step_does_not_stop_later_steps runs against the real per-test database, does not stub the profiles step and counts rollbacks exactly: refresh_profiles must neither raise nor roll back on a database with no companies.",
       "reuse": {
