@@ -24,6 +24,11 @@ _EXACT_CASE = frozenset({
 _START = r"(?<![A-Za-z0-9_])(?<![A-Za-z0-9_]\.)"
 _END = r"(?![A-Za-z0-9_+#])(?!\.[A-Za-z0-9])"
 
+# Posting text comes from job boards with no length limit; skills are named well before this.
+_MAX_TEXT = 100_000
+# How far back a list marker is looked for. Scanning the whole prefix per hit is quadratic.
+_BEFORE_WINDOW = 64
+
 # What may sit on either side of a short name for it to read as an item in a skill list.
 _LIST_BEFORE = re.compile(
     r"(?:^|[\n,/(;:|\u2022]|(?:^|\n)[ \t]*[-*]|\b(?i:and|or|in|with|using))[ \t]*\Z"
@@ -58,10 +63,12 @@ def _short_name_in_context(name: str, text: str) -> bool:
     """True when the capitalized short name appears as a list item or next to a language noun."""
     # "-" and "&" rule out "Go-to-market", "No-Go", "C-level" and "R&D".
     for match in re.finditer(_START + r"(?<![-&])" + name + _END + r"(?![-&'])", text):
-        before, after = text[:match.start()], text[match.end():]
-        if _LANGUAGE_AFTER.match(after):
+        if _LANGUAGE_AFTER.match(text, match.end()):
             return True
-        if _LIST_BEFORE.search(before) and _LIST_AFTER.match(after):
+        # pos/endpos rather than slices: no copying, and "^" still means the real start of text.
+        start = match.start()
+        if (_LIST_BEFORE.search(text, max(0, start - _BEFORE_WINDOW), start)
+                and _LIST_AFTER.match(text, match.end())):
             return True
     return False
 
@@ -76,10 +83,11 @@ def extract_skills(text: str, extra: Iterable[str] = ()) -> list[str]:
             known name or alias is reported under its canonical name, any other as given.
 
     Returns:
-        Canonical skill names, sorted and deduped.
+        Canonical skill names, sorted and deduped. Only the first 100,000 characters are read.
     """
     if not text:
         return []
+    text = text[:_MAX_TEXT]
     canonical, patterns = _catalog()
     found = {name for name, pattern in patterns if pattern.search(text)}
     found.update(name for name in _CONTEXT_NAMES if _short_name_in_context(name, text))

@@ -19,6 +19,8 @@ from typing import NamedTuple, Optional
 
 _DATA_PATH = Path(__file__).parent / "data" / "cities15000.tsv.gz"
 _EARTH_RADIUS_KM = 6371.0088
+# Some patterns below are quadratic on long runs, and boards put no limit on a location string.
+_MAX_LOCATION = 500
 
 
 @dataclass(frozen=True)
@@ -256,7 +258,9 @@ def parse_location(text: Optional[str]) -> ParsedLocation:
     resolve to the most populous match.
     """
     result = ParsedLocation()
-    for segment in _SEGMENT_SPLIT.split(text or ""):
+    text = " ".join((text or "").split())[:_MAX_LOCATION]
+    places: dict[Place, None] = {}  # an insertion-ordered set
+    for segment in _SEGMENT_SPLIT.split(text):
         result.remote = result.remote or bool(_REMOTE.search(segment))
         result.hybrid = result.hybrid or bool(_HYBRID.search(segment))
         for pattern in (_REMOTE, _HYBRID, _ONSITE):
@@ -267,7 +271,8 @@ def parse_location(text: Optional[str]) -> ParsedLocation:
             part = _TRAILING_FILLER.sub("", part).strip(" \t-")
             if part and _key(part) not in _NOT_PLACES:
                 parts.append(part)
-        result.places.extend(p for p in _parse_parts(parts) if p not in result.places)
+        places.update(dict.fromkeys(_parse_parts(parts)))
+    result.places = list(places)
     return result
 
 

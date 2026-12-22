@@ -1,3 +1,5 @@
+import time
+
 from pipeline.jobs.skills import extract_skills
 
 
@@ -38,3 +40,15 @@ def test_no_partial_word_matches():
     text = "Javanese rustic scalable gitter; you excel and the rest is safe."
     assert extract_skills(text) == []
     assert extract_skills("") == []
+
+
+def test_extract_skills_is_linear_on_repeated_short_names():
+    text = "R " * 100_000
+    started = time.perf_counter()
+    assert extract_skills(text) == []
+    assert time.perf_counter() - started < 2
+    # A list item far into the text is still seen, and nothing past the scan limit is.
+    assert extract_skills("x " * 40_000 + "Python, R, SQL") == ["Python", "R", "SQL"]
+    assert extract_skills("x " * 50_000 + "Python") == []
+    # The edge of the look-back window must not read as the start of the text.
+    assert extract_skills("you will" + " " * 80 + "Go, then report") == []

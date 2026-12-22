@@ -18,6 +18,9 @@ _PARAGRAPH_TAGS = frozenset({
     "p", "div", "section", "article", "header", "footer", "blockquote", "table", "ul", "ol",
     "h1", "h2", "h3", "h4", "h5", "h6", "hr",
 })
+# Boards put no limit on either field, and parsing cost must not follow their size.
+_MAX_DESCRIPTION = 100_000
+_MAX_TITLE = 500
 _SKIPPED_TAGS = frozenset({"script", "style"})
 # Only real tag names count as markup, so plain text such as "a <b and c>" keeps its line breaks.
 _TAG = re.compile(
@@ -79,20 +82,20 @@ def html_to_text(value: Optional[str]) -> str:
 
     Returns:
         Text with paragraph breaks kept, list items as "- " lines and script/style removed; ""
-        for empty input.
+        for empty input. At most 100,000 characters.
     """
     if not value:
         return ""
     text = html.unescape(value)
     if not _TAG.search(text):
         if not _TAG.search(html.unescape(text)):
-            return _tidy(text)
+            return _tidy(text)[:_MAX_DESCRIPTION]
         text = html.unescape(text)  # doubly escaped markup
     text = _parse_markup(text)
     if _TAG.search(text):
         # Doubly escaped input surfaces its tags only after the first parse.
         text = _parse_markup(text)
-    return _tidy(text)
+    return _tidy(text)[:_MAX_DESCRIPTION]
 
 
 # First match wins, so the order settles titles that carry two levels ("Associate Director",
@@ -131,7 +134,8 @@ def parse_seniority(title: Optional[str]) -> Optional[str]:
         "intern", "junior", "mid", "senior", "staff", "principal", "manager", "director", "vp",
         "executive", or None when the title states no level.
     """
-    cleaned = _SENIORITY_NOISE.sub(" ", title or "")
+    title = " ".join((title or "").split())[:_MAX_TITLE]
+    cleaned = _SENIORITY_NOISE.sub(" ", title)
     for level, pattern in _SENIORITY_PATTERNS:
         if pattern.search(cleaned):
             return level
@@ -189,8 +193,11 @@ _PERIOD_BEFORE = re.compile(
 _PAY_CONTEXT = re.compile(
     r"\b(?:salary|base pay|pay|compensation|wage|rate|ote)\b[^.\d]{0,30}$", re.IGNORECASE
 )
+# The noun must directly modify the amount ("$10,000 signing bonus"). Across punctuation, a line
+# break or "plus" it starts a separate item ("$150,000 + bonus") and says nothing about the amount.
 _NOT_PAY = re.compile(
-    r"^\W*(?:\w+\s+)?(?:bonus|stipend|budget|funding|revenue|arr|reimbursement|allowance|raised)\b",
+    r"^[^\S\n]*(?:(?!plus\b)\w+(?:-\w+)*[^\S\n]+)?"
+    r"(?:bonus|stipend|budget|funding|revenue|arr|reimbursement|allowance|raised)\b",
     re.IGNORECASE,
 )
 _NOT_PAY_BEFORE = re.compile(
@@ -229,7 +236,7 @@ def _read_salary(text: str, match: re.Match) -> Optional[ParsedSalary]:
 
     before = text[max(0, match.start() - 60):match.start()]
     after = text[match.end():]
-    if _NOT_PAY.search(after) or _NOT_PAY_BEFORE.search(before) or _FOREIGN_CODE_AFTER.search(after):
+    if _NOT_PAY_BEFORE.search(before) or _FOREIGN_CODE_AFTER.search(after):
         return None
 
     values = [_value(match, side) for side in sides]
@@ -241,6 +248,9 @@ def _read_salary(text: str, match: re.Match) -> Optional[ParsedSalary]:
     if not stated:
         earlier = _PERIOD_BEFORE.search(before)
         stated = earlier[1] if earlier else None
+    # A range or a quoted period already reads as pay, whatever word comes next.
+    if not is_range and not stated and _NOT_PAY.search(after):
+        return None
     if stated:
         period = _PERIOD_NAMES.get(stated.lower())  # weekly/daily are unsupported, not yearly
         if period is None:
