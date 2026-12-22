@@ -87,6 +87,14 @@ class CompanyOut(BaseModel):
     status: str
     first_seen: Optional[str]
     last_seen: Optional[str]
+    industry: Optional[str]
+    hq: Optional[str]
+    headcount: Optional[int]
+    founded_year: Optional[int]
+    is_public: Optional[bool]
+    yc_batch: Optional[str]
+    profile_match: Optional[str]
+    profile_refreshed_at: Optional[str]
     boards: list[BoardOut]
 
 
@@ -116,6 +124,7 @@ class PostingOut(BaseModel):
     closed_at: Optional[str]
     fit_score: Optional[int]
     fit_reason: Optional[str]
+    company_id: int
     company_name: str
     ats_kind: str
     posted_at: Optional[str]
@@ -164,11 +173,19 @@ def _company_out(row: JobCompany, session: Any) -> CompanyOut:
         status=row.status,
         first_seen=iso_z(row.first_seen),
         last_seen=iso_z(row.last_seen),
+        industry=row.industry,
+        hq=row.hq,
+        headcount=row.headcount,
+        founded_year=row.founded_year,
+        is_public=row.is_public,
+        yc_batch=row.yc_batch,
+        profile_match=row.profile_match,
+        profile_refreshed_at=iso_z(row.profile_refreshed_at),
         boards=[_board_out(b) for b in boards],
     )
 
 
-def _posting_out(row: JobPosting, company_name: str, ats_kind: str) -> PostingOut:
+def _posting_out(row: JobPosting, company_id: int, company_name: str, ats_kind: str) -> PostingOut:
     assert row.id is not None  # row came from a select() on the DB, so it always has a primary key
     return PostingOut(
         id=row.id,
@@ -182,6 +199,7 @@ def _posting_out(row: JobPosting, company_name: str, ats_kind: str) -> PostingOu
         closed_at=iso_z(row.closed_at),
         fit_score=row.fit_score,
         fit_reason=row.fit_reason,
+        company_id=company_id,
         company_name=company_name,
         ats_kind=ats_kind,
         posted_at=iso_z(row.posted_at),
@@ -211,8 +229,9 @@ def _postings_out(session: Any, postings: list[JobPosting]) -> list[PostingOut]:
     for posting in postings:
         board = boards.get(posting.board_id)
         ats_kind = board.ats_kind if board is not None else ""
+        company_id = board.company_id if board is not None else 0
         company_name = companies.get(board.company_id, "") if board is not None else ""
-        out.append(_posting_out(posting, company_name, ats_kind))
+        out.append(_posting_out(posting, company_id, company_name, ats_kind))
     return out
 
 
